@@ -16,6 +16,9 @@ Catholic commentaries, each of which is anchored to a verse of the Douay-Rheims 
      verse anchors are matched by wording (OCR text), so these links are flagged approximate
   F  Church Fathers and medieval writers (Commentaries-Database, HistoricalChristianFaith; see prepare_fathers.py): excerpts
      filed under a verse that cite another passage; numbering converted from KJV to Douay by text alignment
+  B  Bellarmine on the Psalms (O'Sullivan, 1866)   G  Gregory the Great, Morals on Job (Oxford, 1844-50)   U  Augustine on the Psalms (NPNF)
+  J  MacEvilly on St. John                          R  MacRory on St. John (1897)         - these five come from prepare_books.py (commentary/books.tsv)
+  P  Traditional Roman Missal (missal.txt, after the 1947 Benzinger table of Felix Just, S.J.): passages read at one Mass are linked
   L  Cornelius a Lapide, Great Commentary (1908 English) - ONLY the 8 books that exist in English
      (Mt, Mk, Lk, Jn, 1 Jn, 1 Cor, 2 Cor, Gal); the file's Old Testament rows are modern summaries and are excluded.
 
@@ -26,14 +29,15 @@ modern psalm numbering).
 Usage: python3 -I build_data_catholic.py RAW_DIR OUT_DIR
   RAW_DIR contains drb.tsv, DRC.json (scrollmapper, only to fill 3 verses missing from drb.tsv), commentary/*.tsv,
   summa/*/*-Question-*.json (copy of summa.json/json), trent/catechism.json
-Outputs: bible.json, xrefs.bin, notes/<book>.json (73 shards), bookmatrix.json
-xrefs.bin: uint32 N, uint32 offsets[N+1], then per link: uint16 target, uint16 packed
-           packed = weight(4 bits) | sources(9 bits)<<4 | approx(1 bit)<<13 | direction(2 bits)<<14
-           sources: 1=Haydock 2=Douai1609 4=Catena Aurea 8=Lapide 16=Original DR margins 32=Summa 64=Roman Catechism 128=Church Fathers 256=MacEvilly
+Outputs: bible.json, links.bin, notes/<book>.json (73 shards), bookmatrix.json
+links.bin: uint32 N, uint32 offsets[N+1], uint32 packed[links], uint16 target[links]
+           packed = weight(4 bits) | sources(20 bits)<<4 | approx(1 bit)<<24 | direction(2 bits)<<25
+           sources: 1=Haydock 2=Douai1609 4=Catena Aurea 8=Lapide 16=Original DR margins 32=Summa 64=Roman Catechism 128=Church Fathers 256=MacEvilly 512=Roman Missal
+                    1024=Bellarmine 2048=Gregory on Job 4096=Augustine on the Psalms 8192=MacRory on John
            approx: 1 = every citation behind this link named only a chapter; the verse is the closest wording match
            direction: 1=this verse's notes cite the target, 2=target's notes cite this verse, 3=both, 0=cited together (no direction)
 """
-import json, re, sys, struct, collections, os, glob
+import json, re, sys, struct, collections, os, glob, functools
 
 raw, out = sys.argv[1:3]
 MODERN = ("Genesis,Exodus,Leviticus,Numbers,Deuteronomy,Joshua,Judges,Ruth,1 Samuel,2 Samuel,1 Kings,2 Kings,1 Chronicles,2 Chronicles,"
@@ -198,8 +202,8 @@ DOUAI_EXTRA = {"2Tim": 61, "Tit": 62, "2Pet": 67, "Rev": 72, "Nah": 38, "Hab": 3
 # the douai-1609 file uses modern 1Kings/2Kings for Kings (3-4 Kings in Douay numbering) and 1Sam/2Sam for Samuel
 DOUAI_EXTRA["1Kings"] = 10; DOUAI_EXTRA["2Kings"] = 11; DOUAI_EXTRA["1Sam"] = 8; DOUAI_EXTRA["2Sam"] = 9
 LAPIDE_OK = {"Mt", "Mk", "Lk", "Jn", "1Jn", "1Cor", "2Cor", "Gal"}
-SRC = {"H": 1, "D": 2, "A": 4, "L": 8, "M": 16, "S": 32, "T": 64, "F": 128, "E": 256}
-SRCNAME = {"H": "Haydock", "D": "Douai 1609", "A": "Catena Aurea", "L": "Lapide", "M": "Douay margins", "S": "Summa", "T": "Roman Catechism", "F": "Church Fathers", "E": "MacEvilly"}
+SRC = {"H": 1, "D": 2, "A": 4, "L": 8, "M": 16, "S": 32, "T": 64, "F": 128, "E": 256, "J": 256, "P": 512, "B": 1024, "G": 2048, "U": 4096, "R": 8192}
+SRCNAME = {"H": "Haydock", "D": "Douai 1609", "A": "Catena Aurea", "L": "Lapide", "M": "Douay margins", "S": "Summa", "T": "Roman Catechism", "F": "Church Fathers", "E": "MacEvilly", "J": "MacEvilly on John", "P": "Roman Missal", "B": "Bellarmine", "G": "Gregory on Job", "U": "Augustine on Psalms", "R": "MacRory on John"}
 
 def read_tsv(path):
     return [l.split("\t") for l in open(path, encoding="utf-8").read().split("\n")[1:] if l.strip()]
@@ -336,7 +340,23 @@ for b in DEUT_IDENT:
     for c in range(1, len(chapters[b]) + 1):
         for v in range(1, len(chapters[b][c - 1]) + 1): KMAP.setdefault((b, c, v), (b, c, v))
 
+KINGS = re.compile(r"(?<!\d)([12])(\.?\s?(?:Kings|Kgs|Kin)\b)")
 def father_cites(t):
+    """as _father_cites; '1 Kings' is 1 Samuel in the Douay and 3 Kings in English Bibles, so both are tried and the wording decides (the English use wins a tie)"""
+    a_ = _father_cites(t)
+    if not KINGS.search(t): return a_
+    alt = _father_cites(KINGS.sub(lambda m: str(int(m.group(1)) + 2) + m.group(2), t)); res = {}
+    byspan = collections.defaultdict(lambda: [[], []])
+    for i, d in enumerate((a_, alt)):
+        for r, sp in d.items(): byspan[sp][i].append(r)
+    for (s0, e0), (x, y) in byspan.items():
+        if x == y or not x or not y: pick = y or (x if not KINGS.match(t[s0:e0]) else [])
+        else:
+            ctx = toks(t[max(0, s0 - 250):e0 + 250]); sc = lambda L: max(len(ctx & VT[r]) for r in L)
+            pick = x if sc(x) > sc(y) else y
+        for r in pick: res.setdefault(r, (s0, e0))
+    return res
+def _father_cites(t):
     """scripture citations in a patristic excerpt, as Douay (b,c,v) -> (start,end). Psalms are numbered by Vulgate (Douay) or by the Hebrew (KJV) in different authors,
     so each Psalms citation is read both ways and the reading whose verse shares more wording with the surrounding words is kept."""
     out_ = {}
@@ -346,7 +366,11 @@ def father_cites(t):
             alt = KMAP.get((20, c, v)); s1 = len(ctx & VT.get((20, c, v), set())); s2 = len(ctx & VT.get(alt, set())) if alt else 0
             if max(s1, s2) < 2 or s1 == s2: continue
             r = (20, c, v) if s1 > s2 else alt
-        else: r = (b, c, v)
+        else:
+            r = (b, c, v); alt = KMAP.get(r)
+            if alt and alt != r:                            # chapters that the two Bibles divide differently
+                ctx = toks(t[max(0, a - 250):e + 250])
+                if len(ctx & VT[alt]) >= len(ctx & VT[r]): r = alt
         if valid(*r): out_.setdefault(r, (a, e))
     return out_
 
@@ -456,6 +480,7 @@ for ln in open(f"{raw}/commentary/fathers.tsv", encoding="utf-8").read().split("
     f = ln.split("\t")
     if len(f) < 7: continue
     father, book, start, ts, source, t = f[0], f[1], int(f[2]), f[4], f[5], f[6]
+    if (father.startswith("Augustine") and source.startswith("Exposition on Psalm")) or source.startswith("Morals on the Book of Job"): nf["now read from the whole book"] += 1; continue
     b = MNORM.get(_norm(book))
     if b is None: nf["unknown book"] += 1; continue
     anc = KMAP.get((b, start // 1000000, start % 1000000))
@@ -464,7 +489,10 @@ for ln in open(f"{raw}/commentary/fathers.tsv", encoding="utf-8").read().split("
     for r, (a, e) in father_cites(t).items():
         y = index[r]
         if y == x: continue
-        note_link("F", x, y, t, a, e, False, label=f"{father}: ")
+        if len(f) > 7 and f[7] == "0":
+            t2 = f"[Cites this passage{' in the ' + source if source else ''}. The English wording may be under copyright, so it is not quoted here.]"
+            note_link("F", x, y, t2, 0, 1, False, label=f"{father}: "); nf["links without a quotation"] += 1
+        else: note_link("F", x, y, t, a, e, False, label=f"{father}: ")
         nf["links"] += 1
 print("Church Fathers: excerpts anchored:", fexc, dict(nf))
 
@@ -500,16 +528,94 @@ for vol in sorted(glob.glob(f"{raw}/macevilly/*.txt")):
             if y == x or (tb == b and tc == c): continue
             note_link("E", x, y, win, a, e, True, tag=MAC_TAG); mac_n["links"] += 1
 print("MacEvilly:", dict(mac_n))
+
+# ---------- whole books: Bellarmine, MacEvilly and MacRory on John (Douay numbering); Gregory and Augustine (English numbering) ----------
+def fix_ocr(t):
+    """scanned roman numerals: 'iy.' -> 'iv.', 'exlii.' -> 'cxlii.'"""
+    def f(m):
+        r = m.group(2).lower().replace("y", "v").replace("e", "c").replace("j", "i").replace("1", "i")
+        return m.group(1) + (r if roman(r) else m.group(2)) + m.group(3)
+    return re.sub(r"\b([A-Z][a-z]+\.? )([ivxlcyej1]{1,8})([\.,;:])", f, t)
+_seq = lambda s: re.findall(r"[a-z]+", s.lower())
+VSEQ = {}
+def quoted_verse(t, a, e, b, c):
+    """a chapter is named and its words are quoted: the verse holding the longest run (5 words or more) of the quotation"""
+    if (b, c) not in VSEQ:
+        d = collections.defaultdict(set)
+        for v in range(1, len(chapters[b][c - 1]) + 1):
+            w = _seq(text[b][c][v])
+            for j in range(len(w) - 4): d[tuple(w[j:j + 5])].add(v)
+        VSEQ[(b, c)] = d
+    hits = collections.Counter(); w = _seq(t[max(0, a - 300):a]) + ["#"] + _seq(t[e:e + 350])
+    for j in range(len(w) - 4):
+        g = tuple(w[j:j + 5]); s = VSEQ[(b, c)].get(g)
+        if s and len(s) == 1 and any(x not in STOPW and len(x) > 3 for x in g): hits[next(iter(s))] += 1
+    return hits.most_common(1)[0][0] if hits else None
+nb_ = collections.defaultdict(collections.Counter)
+for ln in open(f"{raw}/commentary/books.tsv", encoding="utf-8"):
+    src, b, c, v, t = ln.rstrip("\n").split("\t"); b, c, v = int(b), int(c), int(v)
+    if not valid(b, c, v): continue
+    x = index[(b, c, v)]
+    if src in "GU":
+        for r, (a, e) in father_cites(t).items():
+            if r[:2] == (b, c) and src == "U" and abs(r[2] - v) <= 1: continue
+            note_link(src, x, index[r], t, a, e, False); nb_[src]["verse named"] += 1
+        continue
+    if src in "BJ": t = fix_ocr(t)
+    cs = citations(t)
+    for r, (a, e) in cs.items(): note_link(src, x, index[r], t, a, e, False); nb_[src]["verse named"] += 1
+    for tb, tc, a, e in chapter_cites(t, list(cs.values())):
+        if (tb, tc) == (b, c): continue
+        q = quoted_verse(t, a, e, tb, tc)
+        if q: note_link(src, x, index[(tb, tc, q)], t, a, e, False); nb_[src]["chapter named, words quoted"] += 1; continue
+        q = closest_verse(toks(t[max(0, a - 250):e + 250]), tb, tc)
+        if q: note_link(src, x, index[(tb, tc, q)], t, a, e, True); nb_[src]["chapter named, closest wording"] += 1
+        else: nb_[src]["skipped"] += 1
+    if src == "B":                                          # Bellarmine often quotes the Douay wording without naming the place
+        w = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[a-z]+", t.lower())]; hit = {}; done = {tuple(inv[y][:2]) for y in [index[r] for r in cs]}
+        for j in range(len(w) - 5):
+            s_ = SH.get(tuple(z[0] for z in w[j:j + 6]))
+            if s_ and len(s_) == 1 and sum(z[0] not in STOPW and len(z[0]) > 3 for z in w[j:j + 6]) >= 3: hit.setdefault(next(iter(s_)), (w[j][1], w[j + 5][2]))
+        for y, (a, e) in hit.items():
+            if inv[y][:2] == (b, c) or (x, y) in out_cnt and "B" in out_cnt[(x, y)]: continue
+            note_link("B", x, y, t, a, e, False); nb_["B"]["quoted without a reference"] += 1
+for k, v_ in nb_.items(): print(SRCNAME[k] + ":", dict(v_))
+
+# ---------- traditional Roman Missal: passages read at the same Mass ----------
+MB = {"Exod": "Exodus", "Rev": "Revelation", "Sir": "Sirach", "Jonah": "Jonah", "Phil": "Philippians", "James": "James", "Esther": "Esther", "John": "John"}
+def mbook(w): return next(i for i, m in enumerate(MODERN) if m == MB.get(w, w) or (w not in MB and m.startswith(w)))
+def passage(s):
+    s = s.strip(); m = re.match(r"((?:\d )?[A-Za-z]+) (.*)", s); b = mbook(m.group(1)); vs = []
+    for part in m.group(2).split(";"):
+        c, r = part.strip().split(":"); c = int(c)
+        for q in r.split(","):
+            lo, _, hi = q.strip().partition("-")
+            for v in range(int(lo), int(hi or lo) + 1):
+                assert valid(b, c, v), (s, c, v); vs.append(index[(b, c, v)])
+    return vs, f"{trad[b]} {m.group(2)}"
+mp = 0
+for ln in open(f"{raw}/missal.txt", encoding="utf-8"):
+    if not ln.strip(): continue
+    day, first, gospel = [z.strip() for z in ln.split("|")]
+    gv, gn = passage(gospel)
+    for f_ in first.split("&"):
+        fv, fn_ = passage(f_); pairs = {(fv[0], gv[0])}
+        if len(fv) <= 25: pairs |= {(q, gv[0]) for q in fv}         # each verse is tied to the opening verse of the other reading
+        if len(gv) <= 25: pairs |= {(fv[0], q) for q in gv}
+        for q, z in pairs:
+            k = (min(q, z), max(q, z)); co_cnt[k]["P"] += 1; mp += 1
+            if not any(s_ == "P" for s_, _ in co_exc[k]): co_exc[k].insert(0, ("P", f"[{day}] {fn_} is read with {gn}."))
+print("Roman Missal pairs:", mp)
 print("chapter-only citations resolved (approx):", dict(napprox), "| skipped (no confident match):", dict(nskip))
 print("verse-level citations resolved:", dict(ncit), "| directed links:", len(out_cnt))
 
 links = collections.defaultdict(dict)    # x -> {y: [weight, mask, dir]}
 for (x, y), cs in out_cnt.items():
-    w = sum(cs.values()); mask = sum(SRC[s] for s in cs); ap = 0 if exact_cnt[(x, y)] else 1
+    w = sum(cs.values()); mask = functools.reduce(lambda q, z: q | SRC[z], cs, 0); ap = 0 if exact_cnt[(x, y)] else 1
     for a, bb, d in ((x, y, 1), (y, x, 2)):
         e = links[a].setdefault(bb, [0, 0, 0, 1]); e[0] += w; e[1] |= mask; e[2] |= d; e[3] &= ap
 for (x, y), cs in co_cnt.items():
-    w = sum(cs.values()); mask = sum(SRC[s] for s in cs)
+    w = sum(cs.values()); mask = functools.reduce(lambda q, z: q | SRC[z], cs, 0)
     for a, bb in ((x, y), (y, x)):
         e = links[a].setdefault(bb, [0, 0, 0, 1]); e[0] += w; e[1] |= mask; e[3] = 0
 for k, lst in co_exc.items():
@@ -522,13 +628,13 @@ print("link entries (both directions):", total, "| verses with links:", len(link
 
 nb = 73
 matrix = [[0] * nb for _ in range(nb)]
-offs = [0]; body = bytearray(); cnt = 0
+offs = [0]; body = bytearray(); tgt = bytearray(); cnt = 0
 for s in range(n):
     items = sorted(links.get(s, {}).items(), key=lambda kv: (-kv[1][0], kv[0]))
     for y, (w, mask, d, ap) in items:
-        body += struct.pack("<HH", y, min(w, 15) | (mask << 4) | (ap << 13) | (d << 14)); matrix[book_of[s]][book_of[y]] += 1; cnt += 1
+        body += struct.pack("<I", min(w, 15) | (mask << 4) | (ap << 24) | (d << 25)); tgt += struct.pack("<H", y); matrix[book_of[s]][book_of[y]] += 1; cnt += 1
     offs.append(cnt)
-open(f"{out}/xrefs.bin", "wb").write(struct.pack("<I", n) + struct.pack(f"<{n+1}I", *offs) + bytes(body))
+open(f"{out}/links.bin", "wb").write(struct.pack("<I", n) + struct.pack(f"<{n+1}I", *offs) + bytes(body) + bytes(tgt))
 
 notes_out = collections.defaultdict(dict)       # sharded by the book of the first verse: data/notes/<book>.json
 for (x, y), lst in exc.items():
@@ -548,4 +654,4 @@ for s in range(n):
 for b in range(73):
     p = per[b]; star = "  <- deuterocanonical" if MODERN[b] in DEUTERO else ""
     if MODERN[b] in DEUTERO or b in (0, 20, 26, 46, 49, 72): print(f"  {MODERN[b]:<16}{p[0]:>6}/{p[1]:<6}{p[2]:>8} links{star}")
-print("total files:", {f: os.path.getsize(f"{out}/{f}") for f in ("bible.json", "xrefs.bin", "bookmatrix.json")})
+print("total files:", {f: os.path.getsize(f"{out}/{f}") for f in ("bible.json", "links.bin", "bookmatrix.json")})

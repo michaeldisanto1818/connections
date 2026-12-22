@@ -10,14 +10,19 @@ KEEP = {"Early Fathers (Pre-Nicaea)", "Western & Medieval Theology", "Eastern & 
 meta = {os.path.basename(os.path.dirname(f)): rtoml.load(open(f)) for f in glob.glob(f"{db}/*/metadata.toml")}
 rows = json.load(open(comp)); n = 0
 HAS = re.compile(r"\d+:\d+|\b[ivxlc]{1,6}\.\s?\d|\b[A-Z][a-z]{1,8}\.? \d{1,3},? \d")
+def quotable(r):
+    """"0" = keep the link but never store the wording: no source given, or Aquinas in a modern translation (everything but the Summa)."""
+    if not r.get("source_url"): return "0"
+    if "Aquinas" in r["father_name"] and "Summa" not in (r.get("source_title") or ""): return "0"
+    return "1"
 with open(out, "w", encoding="utf-8") as o:
-    o.write("father\tbook\tstart\tend\tts\tsource\ttext\n")
+    o.write("father\tbook\tstart\tend\tts\tsource\ttext\tquote\n")
     for r in rows:
         m = meta.get(r["father_name"], {})
         if m.get("father_category") not in KEEP or m.get("condemned_by_council"): continue
         if "quoted by Aquinas" in (r.get("append_to_author_name") or ""): continue
         t = " ".join((r["txt"] or "").split())
         if not HAS.search(t): continue
-        o.write("\t".join([r["father_name"], r["book"], str(r["location_start"]), str(r["location_end"]), str(r["ts"]), (r.get("source_title") or "").replace("\t", " "), t]) + "\n"); n += 1
+        o.write("\t".join([r["father_name"], r["book"], str(r["location_start"]), str(r["location_end"]), str(r["ts"]), (r.get("source_title") or "").replace("\t", " "), t, quotable(r)]) + "\n"); n += 1
 print("excerpts kept:", n)
 json.dump(json.load(open(kjv)), open(outk, "w"), separators=(",", ":"))

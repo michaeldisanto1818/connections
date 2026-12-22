@@ -1,5 +1,5 @@
 "use strict";
-/* Bible Connections — static web app. Douay-Rheims (Challoner) text, 73 books. Cross-references are built from the citations in historical Catholic commentary (Haydock, Douai 1609 and margins, Aquinas Catena Aurea and Summa, Lapide, the Trent Catechism). */
+/* Bible Connections — static web app. Douay-Rheims (Challoner) text, 73 books. Cross-references are built from the citations in historical Catholic commentary (Haydock, Douai 1609 and margins, Aquinas Catena Aurea and Summa, Lapide, the Trent Catechism, the Fathers, Bellarmine, MacEvilly, MacRory) and the readings of the traditional Roman Missal. */
 
 // ---------- Book metadata: [genre, traditional author, approx year (negative = BC)] ----------
 const M = (g, a, y) => ({ genre: g, author: a, year: y });
@@ -29,12 +29,12 @@ const yearLabel = y => (y < 0 ? `~${-y} BC` : `~${y} AD`);
 
 // ---------- Store ----------
 const S = { books: [], flat: [], chapterStarts: [], chapterLocs: [], byBook: [], bookStarts: [], total: 0,
-            offsets: null, u16: null, i16: null, base16: 0, matrix: [] };
+            offsets: null, u16: null, pk: null, i16: null, base16: 0, matrix: [] };
 
 async function loadStore() {
   const [bible, buf, matrix] = await Promise.all([
     fetch("data/bible.json").then(r => { if (!r.ok) throw new Error("bible.json " + r.status); return r.json(); }),
-    fetch("data/xrefs.bin").then(r => { if (!r.ok) throw new Error("xrefs.bin " + r.status); return r.arrayBuffer(); }),
+    fetch("data/links.bin").then(r => { if (!r.ok) throw new Error("links.bin " + r.status); return r.arrayBuffer(); }),
     fetch("data/bookmatrix.json").then(r => r.json()),
   ]);
   bible.forEach((b, bi) => {
@@ -53,7 +53,8 @@ async function loadStore() {
   if (n !== S.total) throw new Error("data mismatch");
   S.offsets = new Uint32Array(buf, 4, n + 1);
   const base = 4 + (n + 1) * 4;
-  S.u16 = new Uint16Array(buf, base);
+  const nLinks = S.offsets[S.offsets.length - 1];
+  S.pk = new Uint32Array(buf, base, nLinks); S.u16 = new Uint16Array(buf, base + nLinks * 4, nLinks);
   S.matrix = matrix;
 }
 
@@ -76,7 +77,7 @@ const defaultVerse = () => indexOf(S.books.findIndex(b => b.name === "John"), 3,
 const refCount = i => S.offsets[i + 1] - S.offsets[i];
 function refs(i) {
   const out = [];
-  for (let k = S.offsets[i]; k < S.offsets[i + 1]; k++) { const p = S.u16[k * 2 + 1]; out.push({ target: S.u16[k * 2], votes: p & 15, src: (p >> 4) & 511, approx: (p >> 13) & 1, dir: (p >> 14) & 3 }); }
+  for (let k = S.offsets[i]; k < S.offsets[i + 1]; k++) { const p = S.pk[k]; out.push({ target: S.u16[k], votes: p & 15, src: (p >> 4) & 0xfffff, approx: (p >> 24) & 1, dir: (p >> 25) & 3 }); }
   return out;
 }
 
@@ -381,11 +382,11 @@ function renderConnection(s, t) {
           : `<p class="muted" style="margin-top:8px">Optional. Add your own Anthropic API key in <a class="text" href="#/settings">Settings</a> to get a written analysis.</p>`}</section></div>
       <section><h2>About this link</h2><p class="muted" style="margin-top:10px">${esc(a.relationship)}</p>
       <dl class="stats">
-        <dt>Strength</dt><dd>${a.strength}, cited ${a.votes === 1 ? "once" : a.votes + " times"}</dd>
+        <dt>Strength</dt><dd>${a.strength}, ${a.src === 512 ? "paired" : "cited"} ${a.votes === 1 ? "once" : a.votes >= 15 ? "15 times or more" : a.votes + " times"}</dd>
         <dt>Cited in</dt><dd>${esc(srcNames(a.src))}</dd>
         ${a.approx ? `<dt>Match</dt><dd>Approximate. The commentary names only a chapter, or comments on a longer stretch, so the closest verse by wording was chosen.</dd>` : ""}
         <dt>Rank</dt><dd>${a.rank} of ${a.totalRefs} for ${esc(label(s))}</dd>
-        <dt>Direction</dt><dd>${a.dir === 0 ? "None. The two passages are cited together in one argument." : a.dir === 3 ? "Both ways. Commentary on each verse cites the other." : a.dir === 2 ? "Commentary on " + esc(label(t)) + " cites " + esc(label(s)) : "Commentary on " + esc(label(s)) + " cites " + esc(label(t))}</dd>
+        <dt>Direction</dt><dd>${a.dir === 0 ? (a.src === 512 ? "None. The Church reads the two passages at the same Mass." : "None. The two passages are cited together.") : a.dir === 3 ? "Both ways. Commentary on each verse cites the other." : a.dir === 2 ? "Commentary on " + esc(label(t)) + " cites " + esc(label(s)) : "Commentary on " + esc(label(s)) + " cites " + esc(label(t))}</dd>
         <dt>Kind</dt><dd>${both(sI.genre, tI.genre)}</dd>
         <dt>Authors</dt><dd>${both(sI.author, tI.author)}</dd>
         ${a.yearsApart != null ? `<dt>Written</dt><dd>${both(yearLabel(sI.year), yearLabel(tI.year))}${a.yearsApart ? `, about ${a.yearsApart} years apart` : ""}</dd>` : ""}
@@ -404,9 +405,9 @@ function renderConnection(s, t) {
   };
 }
 const key = (s, t) => `${s}-${t}`;
-const SRC_NAME = { H: "Haydock's Catholic Bible Commentary", D: "Douai Annotations (1609)", A: "Aquinas, Catena Aurea", L: "Cornelius à Lapide", M: "Original Douay-Rheims marginal references (1582/1610)", S: "Aquinas, Summa Theologica", T: "Catechism of the Council of Trent", F: "Church Fathers and medieval writers", E: "MacEvilly, Exposition of the Epistles" };
-const SRC_SHORT = { H: "Haydock", D: "Douai 1609", A: "Catena Aurea", L: "Lapide", M: "Douay margins", S: "Summa", T: "Trent Catechism", F: "Church Fathers", E: "MacEvilly" };
-const srcNames = mask => [[1, "H"], [2, "D"], [4, "A"], [8, "L"], [16, "M"], [32, "S"], [64, "T"], [128, "F"], [256, "E"]].filter(([b]) => mask & b).map(([, k]) => SRC_SHORT[k]).join(", ") || "—";
+const SRC_NAME = { H: "Haydock's Catholic Bible Commentary", D: "Douai Annotations (1609)", A: "Aquinas, Catena Aurea", L: "Cornelius à Lapide", M: "Original Douay-Rheims marginal references (1582/1610)", S: "Aquinas, Summa Theologica", T: "Catechism of the Council of Trent", F: "Church Fathers and medieval writers", E: "MacEvilly, Exposition of the Epistles", J: "MacEvilly, Exposition of the Gospel of St. John", P: "The traditional Roman Missal", B: "St. Robert Bellarmine, Commentary on the Psalms", G: "St. Gregory the Great, Morals on the Book of Job", U: "St. Augustine, Expositions on the Psalms", R: "MacRory, The Gospel of St. John" };
+const SRC_SHORT = { H: "Haydock", D: "Douai 1609", A: "Catena Aurea", L: "Lapide", M: "Douay margins", S: "Summa", T: "Trent Catechism", F: "Church Fathers", E: "MacEvilly", P: "Roman Missal", B: "Bellarmine", G: "Gregory the Great", U: "Augustine on the Psalms", R: "MacRory" };
+const srcNames = mask => [[1, "H"], [2, "D"], [4, "A"], [8, "L"], [16, "M"], [32, "S"], [64, "T"], [128, "F"], [256, "E"], [512, "P"], [1024, "B"], [2048, "G"], [4096, "U"], [8192, "R"]].filter(([b]) => mask & b).map(([, k]) => SRC_SHORT[k]).join(", ") || "—";
 const NOTES = {};
 async function noteShard(book) { if (!NOTES[book]) NOTES[book] = await (await fetch(`data/notes/${book}.json`)).json(); return NOTES[book]; }
 async function fillNotes(s, t) {
@@ -422,9 +423,10 @@ async function fillNotes(s, t) {
   el.innerHTML = `<h2>Why they are linked</h2>` + (parts.map(p => {
     let tx = p.tx.replace(/^\[(Cites the whole chapter|MacEvilly's commentary)[^\]]*\]\s*/, ""), who = SRC_NAME[p.src], where;
     let m = p.src === "F" && tx.match(/^([^:]{2,60}): (.*)$/s); if (m) { who = m[1]; tx = m[2]; }
-    m = (p.src === "S" || p.src === "T") && tx.match(/^\[([^\]]+)\]\s*(.*)$/s);
+    if (/^\[Cites this passage/.test(tx)) tx = tx.slice(1, -1);
+    m = "STP".includes(p.src) && tx.match(/^\[([^\]]+)\]\s*(.*)$/s);
     if (m) { where = m[1].replace(/^Summa |^Catechism of Trent, /, ""); tx = m[2]; }
-    where = where ? `${where}, citing both passages` : `On ${label(p.from)}, citing ${label(p.to)}`;
+    where = p.src === "P" ? `Read at the same Mass: ${where}` : where ? `${where}, citing both passages` : `On ${label(p.from)}, citing ${label(p.to)}`;
     return `<blockquote class="quote"><header>${esc(who)}</header><p>${esc(tx)}</p><footer>${esc(where)}</footer></blockquote>`;
   }).join("") || `<p class="muted">No excerpt is stored for this link.</p>`);
 }
@@ -613,9 +615,9 @@ function renderSettings() {
     <section class="prose"><h2>Install on your phone</h2><p>In Safari, tap Share, then <strong>Add to Home Screen</strong>. The Bible and its links work offline. Commentary excerpts work offline for any book whose links you have already opened.</p></section>
     <section class="prose"><h2>How to read the window</h2><p>Each verse has its own rose window. The 73 books run clockwise from the top, starting with Genesis. A book lights up when a commentator ties the verse to it, and more panes light with more links: two panes for one link, three for two, four for four, and all five for eight or more. The bright ring marks the verse's own book. Tap a lit book to see only its links. The five lancets beneath do the same for a whole family of books, and light from the foot upward.</p></section>
     <section class="prose"><h2>Where the links come from</h2>
-      <p>The text is the Douay-Rheims Bible in Challoner's revision, all 73 books. Every link comes from a commentary that cites one passage while discussing another:</p>
-      <ul><li>Haydock's Catholic Bible Commentary</li><li>The Douai Annotations and the original printed margins (1582, 1609 and 1610)</li><li>Aquinas: the <em>Catena Aurea</em> and the <em>Summa Theologica</em></li><li>Church Fathers and medieval writers, from the open <a class="text" href="https://github.com/HistoricalChristianFaith/Commentaries-Database">Commentaries Database</a></li><li>Cornelius à Lapide, for the eight books available in English</li><li>MacEvilly on the Epistles</li><li>The Catechism of the Council of Trent</li></ul>
-      <p>Software extracted the links from old books, so treat this as a reading aid and not an official list. Where a note names only a chapter, the closest verse was chosen by its wording and the link is marked approximate. Some verses have no links.</p>
+      <p>The text is the Douay-Rheims Bible in Challoner's revision, all 73 books. Every link comes from a Catholic commentary that cites one passage while discussing another, or from the Church reading two passages at the same Mass:</p>
+      <ul><li>Haydock's Catholic Bible Commentary</li><li>The Douai Annotations and the original printed margins (1582, 1609 and 1610)</li><li>Aquinas: the <em>Catena Aurea</em> and the <em>Summa Theologica</em></li><li>Church Fathers and medieval writers, from the open <a class="text" href="https://github.com/HistoricalChristianFaith/Commentaries-Database">Commentaries Database</a></li><li>Cornelius à Lapide, for the eight books available in English</li><li>St. Augustine and St. Robert Bellarmine on the Psalms</li><li>St. Gregory the Great on Job</li><li>MacEvilly on the Epistles and St. John, and MacRory on St. John</li><li>The traditional Roman Missal: the Sundays, the great feasts, and the weekdays of Lent and the Ember Days. Most saints' feasts are not included yet.</li><li>The Catechism of the Council of Trent</li></ul>
+      <p>Software extracted the links from old books, so treat this as a reading aid and not an official list. Where a note names only a chapter, the closest verse was chosen by its wording and the link is marked approximate. Some verses have no links. Where an English translation may still be under copyright, the link is kept but the words are not quoted.</p>
       <p class="muted">Text and several commentary files come from the <a class="text" href="https://github.com/CodeBlue519/drb">drb</a> project. The type is TeX Gyre Schola, the closest free relative of Century Expanded, the face of the Baronius Douay-Rheims.</p></section>`;
   view.onclick = null;
   view.querySelector("#ksave").onclick = () => { const v = view.querySelector("#k").value.trim(); if (v) { store.set("bc2.apikey", v); renderSettings(); } };

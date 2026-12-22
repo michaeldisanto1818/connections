@@ -12,14 +12,20 @@ They are **not** a Protestant crowd-sourced list. Each link comes from a scriptu
 | Original Douay-Rheims marginal references (1582/1610) | the translators' own cross-references printed beside the verses, from the CC0 transcription [janvier-s/original-douay-rheims](https://github.com/janvier-s/original-douay-rheims); the builder reads it as `commentary/douay-margins.tsv` |
 | Aquinas, *Summa Theologica* (Dominican Fathers translation) | verses cited together in one objection, argument or reply are linked ("cited together"); parsed JSON from [Jacob-Gray/summa.json](https://github.com/Jacob-Gray/summa.json) |
 | *Catechism of the Council of Trent* (Roman Catechism) | verses quoted together in one paragraph are linked; the text quotes without references, so the verses are found by matching the quoted wording; data from [mborders/romanus](https://github.com/mborders/romanus) |
-| Church Fathers and medieval writers | about 17,000 verse-filed excerpts (Augustine, Chrysostom, Jerome, Ambrose, Aquinas's epistle commentaries and others) that cite another passage, from the open [Commentaries-Database](https://github.com/HistoricalChristianFaith/Commentaries-Database); the data uses KJV numbering, so it is realigned to Douay by wording, and authors condemned by a council, Reformation/modern authors and pseudonymous works are left out (`tools/prepare_fathers.py`) |
+| Church Fathers and medieval writers | about 17,000 verse-filed excerpts (Augustine, Chrysostom, Jerome, Ambrose, Aquinas's epistle commentaries and others) that cite another passage, from the open [Commentaries-Database](https://github.com/HistoricalChristianFaith/Commentaries-Database); the data uses KJV numbering, so it is realigned to Douay by wording, and authors condemned by a council, Reformation/modern authors and pseudonymous works are left out (`tools/prepare_fathers.py`). Excerpts with no stated source, and Aquinas's commentaries in modern translations, keep their links but are not quoted |
 | MacEvilly, *Exposition of the Epistles of St. Paul and of the Catholic Epistles* (1891) | OCR text; the chapter and verse of each note are found by wording, so these links are marked approximate |
+| St. Augustine, *Expositions on the Psalms* | the whole work (NPNF translation); references printed in the footnotes are used, the editors' own footnotes are left out |
+| St. Gregory the Great, *Morals on the Book of Job* | the whole work (Oxford, 1844-50) |
+| St. Robert Bellarmine, *Commentary on the Psalms* (tr. O'Sullivan, 1866) | scan; he mostly names only a chapter, so the verse is found from the words he quotes |
+| MacEvilly, *Exposition of the Gospel of St. John* | scan |
+| MacRory, *The Gospel of St. John* (Maynooth, 1897) | Project Gutenberg 46337 |
+| Traditional Roman Missal | passages read at the same Mass, from Felix Just's [table](https://1981.catholic-resources.org/Lectionary/Roman_Missal.htm) of the 1947 Benzinger Missal; each verse of one reading is linked to the opening verse of the other. Sundays, great feasts, Lent and Ember Days; most saints' feasts are not in the table (`tools/missal.txt`) |
 | Aquinas, *Catena Aurea* | the four Gospels |
 | Cornelius à Lapide, *Great Commentary* (1908 English) | only the 8 books that exist in English: Mt, Mk, Lk, Jn, 1 Jn, 1–2 Cor, Gal |
 
-A note on verse X that cites passage Y makes a link X ↔ Y; strength is how many times it is cited, and the citing sentence is shown as the reason. About 117,000 link entries (counting both directions) over ~21,000 verses, including all seven deuterocanonical books.
+A note on verse X that cites passage Y makes a link X ↔ Y; strength is how many times it is cited, and the citing sentence is shown as the reason. About 140,000 link entries (counting both directions) over ~22,500 verses, including all seven deuterocanonical books.
 
-Left out on purpose: Lapide's Old Testament rows (modern summaries, not his English text), and Aquinas's Pauline/Job commentaries (modern translation with modern psalm numbering). When a note names only a chapter ("Ps. xxix."), the builder picks the verse in that chapter whose wording best matches the note and marks the link *approximate* (about 3 in 4 right when tested against citations that do name the verse); if no verse stands out, the citation is skipped.
+Left out on purpose: Lapide's Old Testament rows (modern summaries, not his English text), and the drb project's copy of Aquinas's Pauline/Job commentaries (modern translation with modern psalm numbering). When a note names only a chapter ("Ps. xxix."), the builder picks the verse in that chapter whose wording best matches the note and marks the link *approximate* (about 3 in 4 right when tested against citations that do name the verse); if no verse stands out, the citation is skipped.
 
 **Limits to know:** the links are extracted by software from old text, so it is a reading aid, not an official list; some OCR noise and the odd mis-parse are possible, and many verses have no outgoing notes. Fewer links than a crowd-sourced list, but each has a Catholic source and a quotation.
 
@@ -42,7 +48,7 @@ After changing app files, bump `VERSION` in `sw.js` so installed copies refresh.
 
 ## Data and credits
 - Text and commentary files: public-domain Douay-Rheims and commentaries via the [drb](https://github.com/CodeBlue519/drb) project (plus three verses filled from scrollmapper/bible_databases).
-- `tools/build_data_catholic.py` regenerates everything in `data/` (see its header for usage).
+- `tools/build_data_catholic.py` regenerates everything in `data/` (see its header for usage); `tools/prepare_books.py` prepares the whole-book commentaries.
 - Inspired by biblicalconnections.org and the arc diagram of Chris Harrison and Christoph Römhild.
 
 
