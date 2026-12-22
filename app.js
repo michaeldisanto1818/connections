@@ -176,6 +176,11 @@ const view = document.getElementById("view");
 /* The five glass colours of the Gothic windows, one per family of books. */
 const FAMILY = ["Law and history", "Wisdom", "Prophets", "Gospels and Acts", "Epistles and Apocalypse"];
 const GLASS = ["#f3b62f", "#2fa862", "#9560e6", "#e42c40", "#4b9cf7"];
+/* The map and sphere have no backdrop of their own, so their ink follows the page: glowing glass by night, stained ink on stone by day. */
+const night = matchMedia("(prefers-color-scheme: dark)");
+const paint = () => night.matches
+  ? { c: GLASS, blend: "lighter", text: "#eef1fb", halo: "rgba(9,14,33,.92)", cross: "#7f90d8", centre: "#ffffff", glow: .22, gain: 1 }
+  : { c: ["#a86c00", "#1d7a44", "#6a3bb0", "#bd1830", "#1a5cbd"], blend: "multiply", text: "#141b33", halo: "rgba(233,236,236,.94)", cross: "#5b6a9c", centre: "#141b33", glow: .13, gain: 1.35 };
 const fam = b => b >= 51 ? 4 : b >= 46 ? 3 : b >= 44 ? 0 : b >= 26 ? 2 : b >= 19 ? 1 : 0;
 const familyList = () => `<ul class="families">${FAMILY.map((n, i) => `<li class="fam${i}"><i></i>${n}</li>`).join("")}</ul>`;
 const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
@@ -237,8 +242,21 @@ function roseSVG(counts, own, fresh, desc) {
     <text class="n" x="200" y="203"></text><text class="l" x="200" y="233"></text></svg>`;
 }
 
+/* One lancet per family. Its five medallions light from the foot upward as the verse has more links there. */
+const FAM_SHORT = ["Law, history", "Wisdom", "Prophets", "Gospels, Acts", "Epistles"];
+function lancet(f, n) {
+  const L = !n ? 0 : n >= 24 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1, head = "M4 126V40A44 44 0 0 1 30 4A44 44 0 0 1 56 40V126Z"; let s = "";
+  for (let k = 0; k < 5; k++) {
+    const y = 126 - 23 * (k + 1), on = k < L, blue = i => `hsl(${222 + 12 * ROSE.hash(f * 41 + k * 7 + i)} 62% ${17 + 11 * ROSE.hash(f * 13 + k * 5 + i)}%)`;
+    const side = i => on ? `color-mix(in oklab, ${GLASS[f]} ${i % 2 ? 62 : 46}%, #101b4a)` : blue(i);
+    s += `<path d="M5 ${y + .8}H29.500V${y + 11}H5Z" fill="${side(0)}"/><path d="M30.500 ${y + .8}H55V${y + 11}H30.500Z" fill="${side(1)}"/><path d="M5 ${y + 12}H29.500V${y + 22.2}H5Z" fill="${side(3)}"/><path d="M30.500 ${y + 12}H55V${y + 22.2}H30.500Z" fill="${side(2)}"/>
+      <circle cx="30" cy="${y + 11.5}" r="8.600" fill="${on ? GLASS[f] : blue(5)}" stroke="#060a1f" stroke-width="1.300"/>`;
+  }
+  return `<svg viewBox="0 0 60 130" aria-hidden="true"><path d="M0 130V40A48 48 0 0 1 30 0A48 48 0 0 1 60 40V130Z" fill="#060a1f"/><clipPath id="lh${f}"><path d="${head}"/></clipPath><g clip-path="url(#lh${f})"><rect x="4" y="2" width="52" height="8" fill="none"/>${s}</g></svg>`;
+}
+
 // ---------- Explore ----------
-const ex = { filter: "all", sort: "votes", shown: 60, book: null };
+const ex = { filter: "all", sort: "votes", shown: 60, book: null, fam: null };
 let lastExploreVerse = -1;
 
 function renderExplore(idx) {
@@ -246,13 +264,14 @@ function renderExplore(idx) {
   if (!(idx >= 0 && idx < S.total)) idx = defaultVerse();
   store.set("bc2.verse", idx);
   const fresh = idx !== lastExploreVerse;
-  if (fresh) { ex.shown = 60; ex.book = null; lastExploreVerse = idx; }
+  if (fresh) { ex.shown = 60; ex.book = ex.fam = null; lastExploreVerse = idx; }
   setTab("explore");
   const all = refs(idx), here = loc(idx).book, counts = new Map();
   all.forEach(r => { const b = loc(r.target).book; counts.set(b, (counts.get(b) || 0) + 1); });
-  const linked = [...counts].sort((a, b) => a[0] - b[0]);
+  const linked = [...counts].sort((a, b) => a[0] - b[0]), byFam = FAMILY.map((_, f) => linked.reduce((a, [b, n]) => a + (fam(b) === f ? n : 0), 0));
   view.innerHTML = `<div class="explore">
-    <div class="window-col"><div class="window">${roseSVG(linked, here, fresh, `Window of the 73 books. ${label(idx)} links to ${plural(linked.length, "book")}. The book menu beside the list does the same job.`)}</div>${familyList()}</div>
+    <div class="window-col"><div class="window">${roseSVG(linked, here, fresh, `Window of the 73 books. ${label(idx)} links to ${plural(linked.length, "book")}. The book menu beside the list does the same job.`)}</div>
+      <div class="lancets" role="group" aria-label="Families of books">${FAMILY.map((n, f) => `<button data-fam="${f}" aria-label="${n}, ${plural(byFam[f], "link")}" ${byFam[f] ? "" : "disabled"}>${lancet(f, byFam[f])}<span>${n}</span></button>`).join("")}</div></div>
     <div><form id="jump" class="find" autocomplete="off">
         <input id="q" type="search" placeholder="Find a verse, like Romans 8:28" enterkeyhint="go" aria-label="Find a verse"><button class="primary" type="submit">Go</button></form>
       <p id="jumpErr" class="err small" role="alert" hidden>No verse by that name. Try “John 3:16” or “1 Cor 13:4”.</p>
@@ -266,18 +285,20 @@ function renderExplore(idx) {
       <div id="links"></div>${attribution()}</div></div>`;
   const svg = view.querySelector(".window svg"), lights = svg.querySelector(".lights"), n = svg.querySelector(".n"), l = svg.querySelector(".l");
   const show = b => {
-    const c = b == null ? all.length : counts.get(b) || 0;
-    n.textContent = b == null ? c.toLocaleString() : S.books[b].name; n.classList.toggle("name", b != null);
-    l.textContent = b == null ? (c === 1 ? "link" : "links") : c ? plural(c, "link") : "no links";
-    lights.classList.toggle("dim", b != null);
-    lights.querySelectorAll(".lit").forEach(p => p.classList.toggle("sel", +p.dataset.b === b));
+    const g = b == null ? ex.fam : null, any = b != null || g != null, c = b != null ? counts.get(b) || 0 : g != null ? byFam[g] : all.length;
+    n.textContent = b != null ? S.books[b].name : g != null ? FAM_SHORT[g] : c.toLocaleString(); n.classList.toggle("name", any);
+    l.textContent = !any ? (c === 1 ? "link" : "links") : c ? plural(c, "link") : "no links";
+    lights.classList.toggle("dim", any);
+    lights.querySelectorAll(".lit").forEach(p => p.classList.toggle("sel", b != null ? +p.dataset.b === b : fam(+p.dataset.b) === g));
   };
   const list = () => {
     let rows = all;
     if (ex.book != null) rows = rows.filter(r => loc(r.target).book === ex.book);
+    else if (ex.fam != null) rows = rows.filter(r => fam(loc(r.target).book) === ex.fam);
     else if (ex.filter !== "all") rows = rows.filter(r => isOT(loc(r.target).book) === (ex.filter === "ot"));
     if (ex.sort === "canon") rows = rows.slice().sort((a, b) => a.target - b.target);
-    view.querySelectorAll("[data-filter]").forEach(b => b.setAttribute("aria-pressed", ex.book == null && ex.filter === b.dataset.filter));
+    view.querySelectorAll("[data-filter]").forEach(b => b.setAttribute("aria-pressed", ex.book == null && ex.fam == null && ex.filter === b.dataset.filter));
+    view.querySelector(".lancets").classList.toggle("dim", ex.fam != null); view.querySelectorAll("[data-fam]").forEach(b => b.setAttribute("aria-pressed", ex.fam === +b.dataset.fam));
     view.querySelector("#bookSel").value = ex.book == null ? "" : ex.book; view.querySelector("#sort").value = ex.sort;
     view.querySelector("#links").innerHTML = rows.slice(0, ex.shown).map(r => refRow(idx, r)).join("") +
       (rows.length > ex.shown ? `<button data-act="more" style="width:100%">Show ${Math.min(60, rows.length - ex.shown)} more</button>` : "") ||
@@ -288,7 +309,7 @@ function renderExplore(idx) {
   const hit = e => { const r = svg.getBoundingClientRect(), b = ROSE.at((e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 400); return b; };
   svg.onpointermove = e => { if (e.pointerType === "mouse") { const b = hit(e); show(b == null ? ex.book : b); } };
   svg.onpointerleave = () => show(ex.book);
-  svg.onclick = e => { const b = hit(e); ex.book = b == null || b === ex.book || !counts.has(b) ? null : b; ex.shown = 60; list(); if (b != null && !counts.has(b)) show(b); };
+  svg.onclick = e => { const b = hit(e); ex.fam = null; ex.book = b == null || b === ex.book || !counts.has(b) ? null : b; ex.shown = 60; list(); if (b != null && !counts.has(b)) show(b); };
   view.querySelector("#jump").onsubmit = e => {
     e.preventDefault();
     const found = parseReference(view.querySelector("#q").value);
@@ -296,9 +317,10 @@ function renderExplore(idx) {
     if (found === idx) renderExplore(idx); else location.hash = `#/explore/${found}`;
   };
   view.querySelector("#sort").onchange = e => { ex.sort = e.target.value; ex.shown = 60; list(); };
-  view.querySelector("#bookSel").onchange = e => { ex.book = e.target.value === "" ? null : +e.target.value; ex.shown = 60; list(); };
+  view.querySelector("#bookSel").onchange = e => { ex.book = e.target.value === "" ? null : +e.target.value; ex.fam = null; ex.shown = 60; list(); };
   view.onclick = e => {
-    const f = e.target.closest("[data-filter]"); if (f) { ex.filter = f.dataset.filter; ex.book = null; ex.shown = 60; list(); return; }
+    const f = e.target.closest("[data-filter]"); if (f) { ex.filter = f.dataset.filter; ex.book = ex.fam = null; ex.shown = 60; list(); return; }
+    const g = e.target.closest("[data-fam]"); if (g) { ex.fam = ex.fam === +g.dataset.fam ? null : +g.dataset.fam; ex.book = null; ex.shown = 60; list(); return; }
     const a = e.target.closest("[data-act]"); if (!a) return;
     if (a.dataset.act === "prev") location.hash = `#/explore/${idx - 1}`;
     if (a.dataset.act === "next") location.hash = `#/explore/${idx + 1}`;
@@ -470,7 +492,7 @@ const mapState = { filter: "all", sel: null };
 function renderMap() {
   setTab("map");
   view.innerHTML = `<h1>Every book, joined</h1>
-    <p class="lede">The Bible runs left to right, Genesis to the Apocalypse. An arc joins two books that the commentators cite together; the brighter it is, the more often they do.</p>
+    <p class="lede">The Bible runs left to right, Genesis to the Apocalypse. An arc joins two books that the commentators cite together; the stronger the line, the more often they do.</p>
     <div class="seg" role="group" aria-label="Which links">${[["all", "All links"], ["oo", "Within the Old"], ["nn", "Within the New"], ["x", "Between Old and New"]]
       .map(([k, n]) => `<button data-f="${k}" aria-pressed="${mapState.filter === k}">${n}</button>`).join("")}</div>
     <div class="glass"><canvas id="arc" role="img" aria-label="Arc diagram of links between the 73 books. Choose a book from the menu below for its figures."></canvas></div>${familyList()}
@@ -511,20 +533,21 @@ function drawArc(canvas) {
   }
   arcs.sort((x, y) => y[2] - x[2]); arcs.length = Math.min(arcs.length, 900);
   const maxN = arcs.length ? arcs[0][2] : 1, end = i => i + 1 < starts.length ? starts[i + 1] : 1;
-  ctx.globalCompositeOperation = sel == null ? "lighter" : "source-over";
+  const P = paint(), C = P.c;
+  ctx.globalCompositeOperation = sel == null ? P.blend : "source-over";
   const slot = (i, j) => (starts[i] + (end(i) - starts[i]) * (.12 + .76 * ((j * 29 % 73) / 73))) * W;   // spread the feet of the arcs along the book
   for (let k = arcs.length - 1; k >= 0; k--) {
     const [i, j, n] = arcs[k], x1 = slot(i, j), x2 = slot(j, i), h = Math.max(8, (x2 - x1) / W * (baseY - 24) * 1.16 + 10), w = Math.log(n + 1) / Math.log(maxN + 1);
-    const g = ctx.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, GLASS[fam(i === sel ? j : i)]); g.addColorStop(1, GLASS[fam(j === sel ? i : j)]);
-    ctx.globalAlpha = sel != null ? .25 + .7 * w : .05 + .5 * w * w * w; ctx.strokeStyle = g; ctx.lineWidth = .6 + 1.9 * w * w;
+    const g = ctx.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, C[fam(i === sel ? j : i)]); g.addColorStop(1, C[fam(j === sel ? i : j)]);
+    ctx.globalAlpha = sel != null ? .25 + .7 * w : Math.min(1, P.gain * (.05 + .5 * w * w * w)); ctx.strokeStyle = g; ctx.lineWidth = .6 + 1.9 * w * w;
     ctx.beginPath(); ctx.moveTo(x1, baseY); ctx.bezierCurveTo(x1 + (x2 - x1) * .06, baseY - h * 1.22, x2 - (x2 - x1) * .06, baseY - h * 1.22, x2, baseY); ctx.stroke();
   }
   ctx.globalCompositeOperation = "source-over";
   for (let i = 0; i < starts.length; i++) {
-    ctx.globalAlpha = sel != null && sel !== i ? .3 : 1; ctx.fillStyle = GLASS[fam(i)];
+    ctx.globalAlpha = sel != null && sel !== i ? .3 : 1; ctx.fillStyle = C[fam(i)];
     ctx.fillRect(starts[i] * W + .4, baseY + 3, Math.max((end(i) - starts[i]) * W - .9, .7), 9);
   }
-  ctx.globalAlpha = 1; ctx.font = `500 15px "Alegreya Sans", sans-serif`; ctx.fillStyle = "#dfe5fb";
+  ctx.globalAlpha = 1; ctx.font = `14px Douay, Georgia, serif`; ctx.fillStyle = P.text;
   const put = (t, x) => { const tw = ctx.measureText(t).width / 2 + 10; ctx.textAlign = "center"; ctx.fillText(t, Math.max(tw, Math.min(W - tw, x)), H - 7); };
   if (sel != null) put(S.books[sel].name, (starts[sel] + end(sel)) / 2 * W); else { put("Old Testament", starts[46] * W / 2); put("New Testament", (starts[46] + 1) / 2 * W); }
 }
@@ -582,12 +605,12 @@ function renderSettings() {
       <div class="find"><input id="k" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Anthropic API key"><button class="primary" id="ksave">Save key</button></div>
       ${has ? `<p style="margin-top:12px">A key is saved in this browser. <button class="quiet" id="kdel">Remove key</button></p>` : ""}</section>
     <section class="prose"><h2>Install on your phone</h2><p>In Safari, tap Share, then <strong>Add to Home Screen</strong>. The Bible and its links work offline. Commentary excerpts work offline for any book whose links you have already opened.</p></section>
-    <section class="prose"><h2>How to read the window</h2><p>Each verse has its own rose window. The 73 books run clockwise from the top, starting with Genesis. A book lights up when a commentator ties the verse to it, and more panes light with more links: two panes for one link, three for two, four for four, and all five for eight or more. The white ring marks the verse's own book. Tap a lit book to see only its links.</p></section>
+    <section class="prose"><h2>How to read the window</h2><p>Each verse has its own rose window. The 73 books run clockwise from the top, starting with Genesis. A book lights up when a commentator ties the verse to it, and more panes light with more links: two panes for one link, three for two, four for four, and all five for eight or more. The white ring marks the verse's own book. Tap a lit book to see only its links. The five lancets beneath do the same for a whole family of books, and light from the foot upward.</p></section>
     <section class="prose"><h2>Where the links come from</h2>
       <p>The text is the Douay-Rheims Bible in Challoner's revision, all 73 books. Every link comes from a commentary that cites one passage while discussing another:</p>
       <ul><li>Haydock's Catholic Bible Commentary</li><li>The Douai Annotations and the original printed margins (1582, 1609 and 1610)</li><li>Aquinas: the <em>Catena Aurea</em> and the <em>Summa Theologica</em></li><li>Church Fathers and medieval writers, from the open <a class="text" href="https://github.com/HistoricalChristianFaith/Commentaries-Database">Commentaries Database</a></li><li>Cornelius à Lapide, for the eight books available in English</li><li>MacEvilly on the Epistles</li><li>The Catechism of the Council of Trent</li></ul>
       <p>Software extracted the links from old books, so treat this as a reading aid and not an official list. Where a note names only a chapter, the closest verse was chosen by its wording and the link is marked approximate. Some verses have no links.</p>
-      <p class="muted">Text and several commentary files come from the <a class="text" href="https://github.com/CodeBlue519/drb">drb</a> project. Typefaces: IM Fell Double Pica by Igino Marini; Alegreya and Alegreya Sans by Juan Pablo del Peral.</p></section>`;
+      <p class="muted">Text and several commentary files come from the <a class="text" href="https://github.com/CodeBlue519/drb">drb</a> project. The type is TeX Gyre Schola, the closest free relative of Century Expanded, the face of the Baronius Douay-Rheims.</p></section>`;
   view.onclick = null;
   view.querySelector("#ksave").onclick = () => { const v = view.querySelector("#k").value.trim(); if (v) { store.set("bc2.apikey", v); renderSettings(); } };
   const d = view.querySelector("#kdel"); if (d) d.onclick = () => { store.del("bc2.apikey"); renderSettings(); };
@@ -621,6 +644,7 @@ function route() {
     document.getElementById("loading").hidden = true;
     document.getElementById("tabs").hidden = false;
     window.addEventListener("hashchange", route);
+    night.addEventListener("change", () => { if (/^#\/(map|sphere)/.test(location.hash)) route(); });
     window.addEventListener("resize", () => { if (location.hash.startsWith("#/map")) { const c = document.getElementById("arc"); if (c) drawArc(c); } });
     route();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -14,10 +14,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/fell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/schola-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="nave" aria-hidden="true"></div>
 <div id="loading" class="loading">
   <div class="spinner" aria-hidden="true"></div>
   <p>Opening the Bible…</p>
@@ -33,6 +34,7 @@
   <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Saved</span></a>
   <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Settings</span></a>
 </nav>
+<script src="nave.js"></script>
 <script src="sphere.js"></script>
 <script src="app.js"></script>
 </body>

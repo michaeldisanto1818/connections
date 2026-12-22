@@ -6,7 +6,6 @@
 let sphereStop = null;
 function stopSphere() { if (sphereStop) { sphereStop(); sphereStop = null; } }
 
-const SPH = { X: "#7f90d8", CENTER: "#ffffff", LINK: "#7f90d8" };
 const sphFib = (i, n) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), t = i * 2.399963229728653; return [r * Math.cos(t), y, r * Math.sin(t)]; };
 function sphHash(n) { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
 const vnorm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -29,24 +28,26 @@ function sphEdgePts(a, b, lift, n) {
 }
 
 function buildBooksScene() {
+  const P = paint(), C = P.c;
   const maxV = Math.max(...S.books.map(b => b.verseCount));
   const nodes = S.books.map((b, i) => ({ id: i, pos: sphFib(i, S.books.length), r: 3 + 6 * Math.sqrt(b.verseCount / maxV),
-    color: GLASS[fam(i)], label: b.name }));
+    color: C[fam(i)], label: b.name }));
   const m = S.matrix, list = [];
   for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) { const n = m[i][j] + m[j][i]; if (n) list.push([i, j, n]); }
   list.sort((x, y) => y[2] - x[2]); list.length = Math.min(list.length, 700);
   const maxN = list[0][2];
   const edges = list.map(([i, j, n]) => {
     const w = Math.log(n + 1) / Math.log(maxN + 1), chord = Math.hypot(...nodes[i].pos.map((v, k) => v - nodes[j].pos[k])) / 2;
-    return { a: i, b: j, w, color: fam(i) === fam(j) ? GLASS[fam(i)] : SPH.X, pts: sphEdgePts(nodes[i].pos, nodes[j].pos, .03 + .07 * chord, 22) };
+    return { a: i, b: j, w, color: fam(i) === fam(j) ? C[fam(i)] : P.cross, pts: sphEdgePts(nodes[i].pos, nodes[j].pos, .03 + .07 * chord, 22) };
   });
   return { nodes, edges, center: null, total: nodes.length };
 }
 
 function buildVerseScene(idx) {
+  const P = paint(), C = P.c;
   const all = refs(idx), total = all.length, list = all.slice(0, 120);
   const maxVotes = Math.max(1, ...list.map(r => r.votes));
-  const nodes = [{ id: idx, pos: [0, 0, 0], r: 12, color: SPH.CENTER, label: label(idx), center: true }];
+  const nodes = [{ id: idx, pos: [0, 0, 0], r: 12, color: P.centre, label: label(idx), center: true }];
   const byId = new Map([[idx, 0]]);
   list.forEach(r => {
     if (byId.has(r.target)) return;
@@ -54,7 +55,7 @@ function buildVerseScene(idx) {
     let p = sphOffset(base, sphHash(l.book * 211 + l.chapter) * 6.2832, .06 + .12 * sphHash(l.book * 97 + l.chapter * 13));
     p = sphOffset(p, sphHash(r.target * 13 + 5) * 6.2832, .03 * sphHash(r.target + 3));
     byId.set(r.target, nodes.length);
-    nodes.push({ id: r.target, pos: p, r: 3 + 6 * Math.sqrt(Math.max(r.votes, 0) / maxVotes), color: GLASS[fam(l.book)],
+    nodes.push({ id: r.target, pos: p, r: 3 + 6 * Math.sqrt(Math.max(r.votes, 0) / maxVotes), color: C[fam(l.book)],
       label: label(r.target), votes: r.votes });
   });
   const edges = [];
@@ -66,7 +67,7 @@ function buildVerseScene(idx) {
       const j = byId.get(r.target); if (!j || j === k) continue;
       const key = k < j ? k * 1000 + j : j * 1000 + k; if (seen.has(key)) continue; seen.add(key); extra++;
       const chord = Math.hypot(...nodes[k].pos.map((v, q) => v - nodes[j].pos[q])) / 2;
-      edges.push({ a: k, b: j, w: .12, color: SPH.LINK, second: true, pts: sphEdgePts(nodes[k].pos, nodes[j].pos, .03 + .07 * chord, 10) });
+      edges.push({ a: k, b: j, w: .12, color: P.cross, second: true, pts: sphEdgePts(nodes[k].pos, nodes[j].pos, .03 + .07 * chord, 10) });
       if (extra >= 320) break;
     }
   }
@@ -78,7 +79,7 @@ function renderSphere(mode, idx) {
   setTab("sphere");
   if (mode === "verse" && (idx == null || isNaN(idx) || idx < 0 || idx >= S.total)) idx = store.get("bc2.verse", defaultVerse());
   const scene = mode === "verse" ? buildVerseScene(idx) : buildBooksScene();
-  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const P = paint(), reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   view.innerHTML = `<h1>${mode === "verse" ? esc(label(idx)) + " in the round" : "The Bible in the round"}</h1>
     <div class="row between wrap" style="margin-top:12px"><div class="seg" role="group" aria-label="What to show">
@@ -138,18 +139,18 @@ function renderSphere(mode, idx) {
     st.pitch = Math.max(-1.45, Math.min(1.45, st.pitch));
 
     ctx.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * .34 * st.zoom;
+    const cx = W / 2, cy = H / 2 - 16, R = Math.min(W, H) * .385 * st.zoom;
     const cyw = Math.cos(st.yaw), syw = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
     const born = Math.min(1, (now - st.born) / 700), ease = 1 - Math.pow(1 - born, 3);
     const focus = st.sel != null ? st.sel : st.hover;
     const nb = focus != null ? neighbors.get(focus) : null;
 
     // faint globe outline
-    ctx.globalAlpha = .12; ctx.strokeStyle = "#8fa0cf"; ctx.lineWidth = 1;
+    ctx.globalAlpha = .12; ctx.strokeStyle = P.cross; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy, R * 3.4 / Math.sqrt(3.4 * 3.4 - 1), 0, 6.2832); ctx.stroke();
 
     // edges
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = P.blend;
     ctx.lineCap = "round";
     for (const e of scene.edges) {
       const hot = focus != null && (e.a === focus || e.b === focus);
@@ -158,7 +159,7 @@ function renderSphere(mode, idx) {
       let zsum = 0, first = true;
       ctx.beginPath();
       for (const p of e.pts) { const q = project(p, cyw, syw, cp, sp, R, cx, cy); zsum += q[2]; if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]); }
-      ctx.globalAlpha = Math.min(1, alpha * depthA(zsum / e.pts.length));
+      ctx.globalAlpha = Math.min(1, (hot ? 1 : P.gain) * alpha * depthA(zsum / e.pts.length));
       ctx.strokeStyle = hot ? scene.nodes[e.a === focus ? e.b : e.a].color : e.color; ctx.lineWidth = hot ? 1.6 + 2 * e.w : .5 + 1.6 * e.w; ctx.stroke();
     }
 
@@ -171,13 +172,13 @@ function renderSphere(mode, idx) {
       const n = p.n, isFocus = p.i === focus, isNb = nb && nb.has(p.i);
       let a = depthA(p.z) * ease; if (focus != null && !isFocus && !isNb) a *= .35;
       const r = n.r * p.k * (.6 + .4 * ease) * (isFocus ? 1.35 : 1) * Math.min(1.4, .75 + st.zoom * .25);
-      ctx.globalAlpha = a * .22; ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.3, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = a * P.glow; ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.3, 0, 6.2832); ctx.fill();
       ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
-      if (isFocus) { ctx.globalAlpha = 1; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 6.2832); ctx.stroke(); }
+      if (isFocus) { ctx.globalAlpha = 1; ctx.strokeStyle = P.text; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 6.2832); ctx.stroke(); }
       st.hits.push({ i: p.i, x: p.x, y: p.y, r: Math.max(r, 11), z: p.z });
     }
     // labels
-    ctx.font = `500 ${W > 700 ? 16 : 14}px "Alegreya Sans", sans-serif`; ctx.textAlign = "center";
+    ctx.font = `${W > 700 ? 14.5 : 12.5}px Douay, Georgia, serif`; ctx.textAlign = "center";
     const topIds = new Set(mode === "verse" ? scene.nodes.slice(1, 9).map((_, k) => k + 1) : []);
     const rank = q => q.i === focus ? 10 : q.n.center ? 9 : q.z, boxes = [], order = proj.slice().sort((a, b) => rank(b) - rank(a));
     for (const p of order) {
@@ -188,8 +189,8 @@ function renderSphere(mode, idx) {
       const t = p.n.label, y = p.y - p.n.r * p.k - 7, tw = ctx.measureText(t).width / 2 + 4;
       if (boxes.some(b => Math.abs(b[0] - p.x) < b[2] + tw && Math.abs(b[1] - y) < 17)) continue;
       boxes.push([p.x, y, tw]);
-      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,17,48,.9)"; ctx.strokeText(t, p.x, y);
-      ctx.fillStyle = "#f4f1e8"; ctx.fillText(t, p.x, y);
+      ctx.lineWidth = 3; ctx.strokeStyle = P.halo; ctx.strokeText(t, p.x, y);
+      ctx.fillStyle = P.text; ctx.fillText(t, p.x, y);
     }
     ctx.globalAlpha = 1;
   }
