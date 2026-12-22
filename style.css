@@ -6,13 +6,15 @@
 
 /* Limestone page, coloured only by glass. f0–f4 are the five glass colours, one per family of books. */
 :root{
-  --stone:#eceeee; --veil:.5; --lime:#f3f5f5; --ink:#141b33; --muted:#38415a; --line:#aeb7c1; --accent:#1b3f94; --on-accent:#fff;
+  --stone:#eceeee; --veil:.5; --slab:url(stone/slab-day.webp); --cornice:url(stone/cornice-day.webp); --arcade:url(stone/arcade-day.webp);
+  --hi:rgba(255,255,255,.95); --lo:rgba(70,80,104,.5); --drop:rgba(40,50,78,.26); --niche:rgba(60,70,96,.34); --lime:#f3f5f5; --ink:#141b33; --muted:#38415a; --line:#aeb7c1; --accent:#1b3f94; --on-accent:#fff;
   --f0:#5f3c00; --f1:#17552e; --f2:#54289a; --f3:#8f0d20; --f4:#13468f;
   --display:Douay,"Century Schoolbook",Georgia,serif; --serif:var(--display); --sans:var(--display);
-  --tabs:62px;
+  --tabs:70px;
 }
 @media (prefers-color-scheme:dark){:root{
-  --stone:#0b1128; --veil:.32; --lime:#161f3d; --ink:#e8ebf5; --muted:#a0aac8; --line:#36436d; --accent:#9dbcff; --on-accent:#0e152c;
+  --stone:#0b1128; --veil:.32; --slab:url(stone/slab-night.webp); --cornice:url(stone/cornice-night.webp); --arcade:url(stone/arcade-night.webp);
+  --hi:rgba(150,172,232,.34); --lo:rgba(1,3,12,.85); --drop:rgba(0,2,12,.55); --niche:rgba(0,2,12,.75); --lime:#161f3d; --ink:#e8ebf5; --muted:#a0aac8; --line:#36436d; --accent:#9dbcff; --on-accent:#0e152c;
   --f0:#f0b83c; --f1:#55c07f; --f2:#b592f2; --f3:#ff6b74; --f4:#6fb2ff;
 }}
 *{box-sizing:border-box}
@@ -77,6 +79,9 @@ input::placeholder{color:var(--muted);opacity:1}
 .window .dim .lit{opacity:.13}
 .window .dim .lit.sel{opacity:1}
 .window .lit{transition:opacity .25s}
+.window svg,.lancets svg{filter:drop-shadow(0 5px 9px var(--drop)) drop-shadow(0 1px 1px var(--drop))}
+.window .spill{opacity:.34;pointer-events:none}
+@media (prefers-color-scheme:dark){.window .spill{opacity:.8;mix-blend-mode:screen}}
 @media (prefers-reduced-motion:no-preference){
   .window .fresh .lit{animation:kindle .7s both ease-out;animation-delay:calc(var(--r)*90ms)}
   @keyframes kindle{from{opacity:0}}
@@ -139,10 +144,8 @@ canvas#sph:active{cursor:grabbing}
 /* ---------- books and chapters ---------- */
 .shelves,.shelves>div{display:grid;gap:34px;align-content:start}
 .shelves{margin-top:24px}
-/* blind arcade: a run of small pointed arches in the family's glass colour */
-.vcard::before,.shelf::before{content:"";display:block;height:26px;margin-bottom:12px;background:var(--g);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M0 0H26V3H0Z'/%3E%3Cpath d='M0 26V21A17 17 0 0 1 13 6A17 17 0 0 1 26 21V26' fill='none' stroke='%23000' stroke-width='3.200'/%3E%3Ccircle cx='0' cy='8.500' r='2.300'/%3E%3Ccircle cx='26' cy='8.500' r='2.300'/%3E%3C/svg%3E") round 0 0/26px 26px;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M0 0H26V3H0Z'/%3E%3Cpath d='M0 26V21A17 17 0 0 1 13 6A17 17 0 0 1 26 21V26' fill='none' stroke='%23000' stroke-width='3.200'/%3E%3Ccircle cx='0' cy='8.500' r='2.300'/%3E%3Ccircle cx='26' cy='8.500' r='2.300'/%3E%3C/svg%3E") round 0 0/26px 26px}
+/* a carved arcade, glazed in the family's colour */
+.vcard::before,.shelf::before{content:"";display:block;height:46px;margin-bottom:16px;background:var(--arcade) 0 0/34px 46px round,linear-gradient(color-mix(in oklab,var(--g),#fff 16%),var(--g) 45%,color-mix(in oklab,var(--g),#0b1240 38%));background-size:34px 46px,auto;background-repeat:round no-repeat,no-repeat;filter:drop-shadow(0 4px 6px var(--drop))}
 .shelf a.item{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line);font:400 1.12rem/1.3 var(--serif)}
 .shelf h2+a.item{border-top:0;margin-top:6px}
 .shelf .alt{font-style:italic;font-weight:400;color:var(--muted)}
@@ -201,3 +204,38 @@ footer.attr{font-size:.94rem;color:var(--muted);margin-top:36px;max-width:40em}
   canvas#sph{height:calc(100vh - 290px);min-height:480px}
   .vline.first .t::first-letter{font-size:5.4rem}
 }
+
+/* ---------- worked stone: everything you press is dressed, everything you fill in is cut ---------- */
+button,.btn{background:var(--slab) 50%/256px;border:0;border-radius:2px;box-shadow:inset 0 1px 0 var(--hi),inset 1px 0 0 var(--hi),inset 0 -2px 0 var(--lo),inset -1px 0 0 var(--lo),0 2px 5px var(--drop)}
+button:hover,.btn:hover{filter:brightness(1.07)}
+button:active,.btn:active{box-shadow:inset 0 2px 4px var(--niche),inset 0 -1px 0 var(--hi);transform:translateY(1px)}
+.btn.primary,button.primary{color:#fff;text-shadow:0 1px 2px rgba(3,8,36,.7);background:radial-gradient(120% 150% at 32% 12%,#4c7be6 0,#2650b4 42%,#122a74 100%);
+  box-shadow:0 0 0 2px #10162f,0 0 0 3px var(--hi),inset 0 0 9px rgba(3,8,36,.75),inset 0 1px 6px rgba(190,212,255,.42),0 3px 7px 2px var(--drop)}
+button.link,.seg button,.lancets button,.hero-ref,.quiet{background:none;box-shadow:none}
+button.link:active,.seg button:active,.lancets button:active,.hero-ref:active,.quiet:active{box-shadow:none;transform:none}
+input,select{border:0;border-radius:2px;background-color:color-mix(in oklab,var(--lime),transparent 12%);box-shadow:inset 0 2px 5px var(--niche),inset 0 0 0 1px color-mix(in srgb,var(--lo) 55%,transparent),0 1px 0 var(--hi)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+/* rules are incised: a dark cut with a lit lower edge */
+.ref-item,.shelf a.item,.controls,.detail,blockquote.quote+blockquote.quote{border-top:1px solid var(--lo);box-shadow:inset 0 1px 0 var(--hi)}
+.ref-item:first-child,.shelf h2+a.item{border-top:0;box-shadow:none}
+.tally{border-top:1px solid var(--lo)!important;box-shadow:inset 0 1px 0 var(--hi)!important}
+blockquote.quote{border-bottom:0}
+blockquote.quote+blockquote.quote{padding-top:20px}
+/* swatches are small roundels of glass set in lead */
+.families i,.pane{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,color-mix(in oklab,var(--g),#fff 34%) 18%,var(--g) 52%,color-mix(in oklab,var(--g),#0a0f2c 58%) 100%);box-shadow:0 0 0 1.5px #161c36,0 0 0 2.2px var(--hi),0 2px 3px 1px var(--drop);margin-right:10px;align-self:center}
+.families i{margin-right:8px;vertical-align:-1px}
+.grid-ch{gap:4px}
+.grid-ch a{background:var(--slab) 50%/256px;box-shadow:inset 0 1px 0 var(--hi),inset 1px 0 0 var(--hi),inset 0 -2px 0 var(--lo),inset -1px 0 0 var(--lo)}
+.grid-ch a:hover{color:#fff;text-shadow:0 1px 2px rgba(3,8,36,.8);background:radial-gradient(120% 130% at 32% 14%,color-mix(in oklab,var(--g),#fff 30%),var(--g) 45%,color-mix(in oklab,var(--g),#0a0f2c 55%));box-shadow:inset 0 0 0 2px #10162f,inset 0 0 10px rgba(3,8,36,.6)}
+/* the opening letter: a painted initial on a leaded ground */
+.vline.first .t::first-letter{color:#fff7df;font-size:3.7rem;line-height:.8;padding:.17em .2em .15em;margin:.09em .2em 0 0;border:3px double #f0cf7a;
+  background:repeating-linear-gradient(45deg,rgba(255,236,180,.2) 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,rgba(255,236,180,.2) 0 1px,transparent 1px 9px),radial-gradient(circle at 35% 25%,color-mix(in oklab,var(--g),#fff 14%),color-mix(in oklab,var(--g),#0a0f2c 24%) 55%,color-mix(in oklab,var(--g),#0a0f2c 62%))}
+.vline.first{min-height:5.6rem}
+/* header and tab bar: a stone course finished with a ballflower cornice */
+.tabs{background:var(--slab) 50%/256px;border:0;box-shadow:0 -4px 14px var(--drop)}
+.tabs::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;background:var(--cornice) 0 0/17px 10px round;background-repeat:round no-repeat}
+.sheet{background:var(--slab) 50%/256px;box-shadow:inset 0 1px 0 var(--hi),0 10px 40px rgba(0,2,12,.6);position:relative}
+.sheet::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;background:var(--cornice) 0 0/17px 10px;background-repeat:round no-repeat}
+h1,.hero-ref,.vcard h2,.tabs .brand{text-shadow:0 1px 0 var(--hi)}
+@media (prefers-color-scheme:dark){h1,.hero-ref,.vcard h2,.tabs .brand{text-shadow:0 2px 4px rgba(0,2,12,.8)}.verse-text,.vcard p,.vline{text-shadow:0 1px 3px rgba(0,2,12,.75)}}
+@media (min-width:940px){.tabs{box-shadow:0 6px 16px var(--drop)}.tabs::before{top:auto;bottom:-12px;height:13px;background-size:22px 13px}.vline.first .t::first-letter{font-size:4.2rem}main{padding-top:44px}.window-col{position:sticky;top:104px}}

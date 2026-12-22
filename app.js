@@ -201,18 +201,14 @@ function refRow(source, r) {
    from the centre outward, the more links the verse has with that book. The roundel at the rim marks any link at all. */
 const ROSE = (() => {
   const breaks = new Set([19, 26, 44, 46, 51]), gap = 2.6, w = (360 - gap * (breaks.size + 1)) / 73, a0 = []; let a = gap / 2;
-  for (let b = 0; b < 73; b++) { if (breaks.has(b)) a += gap; a0.push(a); a += w; }
-  const R = [66, 84, 103, 123, 144, 166], pt = (r, d) => { const t = (d - 90) * Math.PI / 180; return `${(200 + r * Math.cos(t)).toFixed(2)} ${(200 + r * Math.sin(t)).toFixed(2)}`; };
-  const pane = (b, k) => {
-    const lead = 1.05, r0 = R[k] + .6, r1 = R[k + 1] - .6, d = r => lead / r * 57.3 / 2, s = a0[b], e = s + w, m = s + w / 2;
-    const top = k === 4 ? `Q${pt(r1 + 1, s + d(r1))} ${pt(r1 + 6, m)} Q${pt(r1 + 1, e - d(r1))} ${pt(r1 - 5, e - d(r1))}` : `A${r1} ${r1} 0 0 1 ${pt(r1, e - d(r1))}`;
-    return `M${pt(r0, s + d(r0))} L${pt(k === 4 ? r1 - 5 : r1, s + d(r1))} ${top} L${pt(r0, e - d(r0))} A${r0} ${r0} 0 0 0 ${pt(r0, s + d(r0))}Z`;
-  };
+  for (let b = 0; b < 73; b++) { if (breaks.has(b)) a += gap; a0.push(a); a += w; }   // tools/nave/carve.py cuts the stone to these same angles
+  const R = [65, 84, 103, 123, 144, 166], pt = (r, d) => { const t = (d - 90) * Math.PI / 180; return `${(200 + r * Math.cos(t)).toFixed(2)} ${(200 + r * Math.sin(t)).toFixed(2)}`; };
+  const pane = (b, k) => { const s = a0[b], e = s + w; return `M${pt(R[k], s)}L${pt(R[k + 1], s)}A${R[k + 1]} ${R[k + 1]} 0 0 1 ${pt(R[k + 1], e)}L${pt(R[k], e)}A${R[k]} ${R[k]} 0 0 0 ${pt(R[k], s)}Z`; };
   const hash = n => { n = Math.imul(n ^ 0x5bd1, 0x27d4eb2d); n ^= n >>> 15; n = Math.imul(n, 0x85ebca6b); return ((n ^ n >>> 13) >>> 0) / 4294967296; };
-  const roundel = b => { const t = (a0[b] + w / 2 - 90) * Math.PI / 180; return [200 + 182 * Math.cos(t), 200 + 182 * Math.sin(t)]; };
+  const roundel = b => { const t = (a0[b] + w / 2 - 90) * Math.PI / 180; return [200 + 183 * Math.cos(t), 200 + 183 * Math.sin(t)]; };
   let dark = "";
   for (let b = 0; b < 73; b++) {
-    for (let k = 0; k < 5; k++) dark += `<path d="${pane(b, k)}" fill="hsl(${222 + 12 * hash(b * 7 + k)} ${58 + 14 * hash(b + k * 91)}% ${15 + 11 * hash(b * 13 + k * 5)}%)"/>`;
+    for (let k = 0; k < 5; k++) dark += `<path d="${pane(b, k)}" fill="hsl(${218 + 16 * hash(b * 7 + k)} ${62 + 16 * hash(b + k * 91)}% ${15 + 13 * hash(b * 13 + k * 5)}%)"/>`;
     const [x, y] = roundel(b); dark += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.6" fill="hsl(226 60% ${17 + 8 * hash(b * 3)}%)"/>`;
   }
   const at = (x, y) => { // point in the 400-unit window -> book, or null
@@ -232,27 +228,26 @@ function roseSVG(counts, own, fresh, desc) {
     lit += `<circle class="lit" data-b="${b}" style="--r:5" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.6" fill="${c}"/>`;
   }
   const o = own == null ? null : ROSE.roundel(own);
+  const lamp = o ? `<circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="7.6" fill="none" stroke="${night.matches ? "#ffe9b8" : "#fff"}" stroke-width="2.2"/>` : "";
   return `<svg viewBox="0 0 400 400" role="img" aria-label="${esc(desc)}">
-    <defs><filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
-    <radialGradient id="ocu"><stop offset="0" stop-color="#24418f"/><stop offset="1" stop-color="#101b4a"/></radialGradient></defs>
-    <circle cx="200" cy="200" r="199" fill="#060a1f"/>${ROSE.dark}
-    <g class="lights${fresh ? " fresh" : ""}"><g filter="url(#glow)" opacity=".55">${lit}</g>${lit}</g>
-    ${o ? `<circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="7.4" fill="none" stroke="#fff" stroke-width="1.6"/>` : ""}
-    <circle cx="200" cy="200" r="61" fill="url(#ocu)"/>
+    <defs><filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
+    <radialGradient id="ocu" cx=".5" cy=".42"><stop offset="0" stop-color="#2f56b8"/><stop offset=".55" stop-color="#1a3183"/><stop offset="1" stop-color="#0b1545"/></radialGradient></defs>
+    <circle cx="200" cy="200" r="198" fill="#070c26"/>${ROSE.dark}<circle cx="200" cy="200" r="61" fill="url(#ocu)"/>
+    <g class="lights${fresh ? " fresh" : ""}">${lit}<image href="stone/rose-${night.matches ? "night" : "day"}.webp" width="400" height="400"/>
+      <g class="spill" filter="url(#glow)">${lit}</g></g>${lamp}
     <text class="n" x="200" y="203"></text><text class="l" x="200" y="233"></text></svg>`;
 }
 
 /* One lancet per family. Its five medallions light from the foot upward as the verse has more links there. */
 const FAM_SHORT = ["Law, history", "Wisdom", "Prophets", "Gospels, Acts", "Epistles"];
 function lancet(f, n) {
-  const L = !n ? 0 : n >= 24 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1, head = "M4 126V40A44 44 0 0 1 30 4A44 44 0 0 1 56 40V126Z"; let s = "";
+  const L = !n ? 0 : n >= 24 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1; let s = "";
   for (let k = 0; k < 5; k++) {
-    const y = 126 - 23 * (k + 1), on = k < L, blue = i => `hsl(${222 + 12 * ROSE.hash(f * 41 + k * 7 + i)} 62% ${17 + 11 * ROSE.hash(f * 13 + k * 5 + i)}%)`;
-    const side = i => on ? `color-mix(in oklab, ${GLASS[f]} ${i % 2 ? 62 : 46}%, #101b4a)` : blue(i);
-    s += `<path d="M5 ${y + .8}H29.500V${y + 11}H5Z" fill="${side(0)}"/><path d="M30.500 ${y + .8}H55V${y + 11}H30.500Z" fill="${side(1)}"/><path d="M5 ${y + 12}H29.500V${y + 22.2}H5Z" fill="${side(3)}"/><path d="M30.500 ${y + 12}H55V${y + 22.2}H30.500Z" fill="${side(2)}"/>
-      <circle cx="30" cy="${y + 11.5}" r="8.600" fill="${on ? GLASS[f] : blue(5)}" stroke="#060a1f" stroke-width="1.300"/>`;
+    const y = 126 - 23 * (k + 1), on = k < L, blue = i => `hsl(${219 + 14 * ROSE.hash(f * 41 + k * 7 + i)} 66% ${16 + 13 * ROSE.hash(f * 13 + k * 5 + i)}%)`;
+    const side = i => on ? `color-mix(in oklab, ${GLASS[f]} ${[70, 52, 60, 78][i]}%, #15225e)` : blue(i);
+    s += `<path d="M7 ${y}H30V${y + 11.5}H7Z" fill="${side(0)}"/><path d="M30 ${y}H53V${y + 11.5}H30Z" fill="${side(1)}"/><path d="M7 ${y + 11.5}H30V${y + 23}H7Z" fill="${side(3)}"/><path d="M30 ${y + 11.5}H53V${y + 23}H30Z" fill="${side(2)}"/><circle cx="30" cy="${y + 11.5}" r="9.200" fill="${on ? GLASS[f] : blue(5)}"/>`;
   }
-  return `<svg viewBox="0 0 60 130" aria-hidden="true"><path d="M0 130V40A48 48 0 0 1 30 0A48 48 0 0 1 60 40V130Z" fill="#060a1f"/><clipPath id="lh${f}"><path d="${head}"/></clipPath><g clip-path="url(#lh${f})"><rect x="4" y="2" width="52" height="8" fill="none"/>${s}</g></svg>`;
+  return `<svg viewBox="0 0 60 130" aria-hidden="true"><clipPath id="lh${f}"><path d="M5 127V40A42 42 0 0 1 30 7A42 42 0 0 1 55 40V127Z"/></clipPath><g clip-path="url(#lh${f})">${s}</g><image href="stone/lancet-${night.matches ? "night" : "day"}.webp" width="60" height="130"/></svg>`;
 }
 
 // ---------- Explore ----------
@@ -523,7 +518,7 @@ function drawArc(canvas) {
   const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
   canvas.width = W * dpr; canvas.height = H * dpr;
   const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
-  const starts = bookFractions(), m = S.matrix, baseY = H - 34, sel = mapState.sel, f = mapState.filter, arcs = [];
+  const starts = bookFractions(), m = S.matrix, baseY = H - 46, sel = mapState.sel, f = mapState.filter, arcs = [];
   for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) {
     const n = m[i][j]; if (!n) continue;
     const a = isOT(i), b = isOT(j);
@@ -542,11 +537,22 @@ function drawArc(canvas) {
     ctx.globalAlpha = sel != null ? .25 + .7 * w : Math.min(1, P.gain * (.05 + .5 * w * w * w)); ctx.strokeStyle = g; ctx.lineWidth = .6 + 1.9 * w * w;
     ctx.beginPath(); ctx.moveTo(x1, baseY); ctx.bezierCurveTo(x1 + (x2 - x1) * .06, baseY - h * 1.22, x2 - (x2 - x1) * .06, baseY - h * 1.22, x2, baseY); ctx.stroke();
   }
-  ctx.globalCompositeOperation = "source-over";
-  for (let i = 0; i < starts.length; i++) {
-    ctx.globalAlpha = sel != null && sel !== i ? .3 : 1; ctx.fillStyle = C[fam(i)];
-    ctx.fillRect(starts[i] * W + .4, baseY + 3, Math.max((end(i) - starts[i]) * W - .9, .7), 9);
+  ctx.globalAlpha = 1;
+  if (night.matches && "filter" in ctx) {   // light bleeding from the glass
+    const c2 = document.createElement("canvas"); c2.width = canvas.width / 2; c2.height = canvas.height / 2; c2.getContext("2d").drawImage(canvas, 0, 0, c2.width, c2.height);
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .55; ctx.filter = `blur(${7 * dpr}px)`; ctx.drawImage(c2, 0, 0, W, H); ctx.filter = "none"; ctx.globalAlpha = 1;
   }
+  ctx.globalCompositeOperation = "source-over";
+  const N = night.matches, bar = (y, h, stops) => { const g = ctx.createLinearGradient(0, y, 0, y + h); stops.forEach((c, k) => g.addColorStop(k / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(0, y, W, h); };
+  bar(baseY, 3, N ? ["#5d6c96", "#38446c", "#10162e"] : ["#fbfaf6", "#d5d9df", "#8d97a8"]);
+  ctx.fillStyle = "#070b1f"; ctx.fillRect(0, baseY + 3, W, 13);
+  for (let i = 0; i < starts.length; i++) {
+    const x = starts[i] * W + .6, w = Math.max((end(i) - starts[i]) * W - 1.2, .7), dim = sel != null && sel !== i;
+    ctx.globalAlpha = dim ? .28 : 1; ctx.fillStyle = GLASS[fam(i)]; ctx.fillRect(x, baseY + 4, w, 11);
+    const g = ctx.createLinearGradient(0, baseY + 4, 0, baseY + 15); g.addColorStop(0, "rgba(4,8,30,.62)"); g.addColorStop(.3, "rgba(4,8,30,.08)"); g.addColorStop(.62, "rgba(255,255,255,.22)"); g.addColorStop(1, "rgba(4,8,30,.34)"); ctx.fillStyle = g; ctx.fillRect(x, baseY + 4, w, 11);
+    if (w > 9) { ctx.fillStyle = `rgba(4,8,30,${.1 + .22 * ROSE.hash(i * 17)})`; ctx.fillRect(x + w * (.3 + .3 * ROSE.hash(i)), baseY + 4, w * .3, 11); }
+  }
+  ctx.globalAlpha = 1; bar(baseY + 16, 5, N ? ["#6473a0", "#3c4871", "#0d1329"] : ["#ffffff", "#dde0e4", "#8d97a8"]);
   ctx.globalAlpha = 1; ctx.font = `14px Douay, Georgia, serif`; ctx.fillStyle = P.text;
   const put = (t, x) => { const tw = ctx.measureText(t).width / 2 + 10; ctx.textAlign = "center"; ctx.fillText(t, Math.max(tw, Math.min(W - tw, x)), H - 7); };
   if (sel != null) put(S.books[sel].name, (starts[sel] + end(sel)) / 2 * W); else { put("Old Testament", starts[46] * W / 2); put("New Testament", (starts[46] + 1) / 2 * W); }
@@ -605,7 +611,7 @@ function renderSettings() {
       <div class="find"><input id="k" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Anthropic API key"><button class="primary" id="ksave">Save key</button></div>
       ${has ? `<p style="margin-top:12px">A key is saved in this browser. <button class="quiet" id="kdel">Remove key</button></p>` : ""}</section>
     <section class="prose"><h2>Install on your phone</h2><p>In Safari, tap Share, then <strong>Add to Home Screen</strong>. The Bible and its links work offline. Commentary excerpts work offline for any book whose links you have already opened.</p></section>
-    <section class="prose"><h2>How to read the window</h2><p>Each verse has its own rose window. The 73 books run clockwise from the top, starting with Genesis. A book lights up when a commentator ties the verse to it, and more panes light with more links: two panes for one link, three for two, four for four, and all five for eight or more. The white ring marks the verse's own book. Tap a lit book to see only its links. The five lancets beneath do the same for a whole family of books, and light from the foot upward.</p></section>
+    <section class="prose"><h2>How to read the window</h2><p>Each verse has its own rose window. The 73 books run clockwise from the top, starting with Genesis. A book lights up when a commentator ties the verse to it, and more panes light with more links: two panes for one link, three for two, four for four, and all five for eight or more. The bright ring marks the verse's own book. Tap a lit book to see only its links. The five lancets beneath do the same for a whole family of books, and light from the foot upward.</p></section>
     <section class="prose"><h2>Where the links come from</h2>
       <p>The text is the Douay-Rheims Bible in Challoner's revision, all 73 books. Every link comes from a commentary that cites one passage while discussing another:</p>
       <ul><li>Haydock's Catholic Bible Commentary</li><li>The Douai Annotations and the original printed margins (1582, 1609 and 1610)</li><li>Aquinas: the <em>Catena Aurea</em> and the <em>Summa Theologica</em></li><li>Church Fathers and medieval writers, from the open <a class="text" href="https://github.com/HistoricalChristianFaith/Commentaries-Database">Commentaries Database</a></li><li>Cornelius à Lapide, for the eight books available in English</li><li>MacEvilly on the Epistles</li><li>The Catechism of the Council of Trent</li></ul>
@@ -644,7 +650,7 @@ function route() {
     document.getElementById("loading").hidden = true;
     document.getElementById("tabs").hidden = false;
     window.addEventListener("hashchange", route);
-    night.addEventListener("change", () => { if (/^#\/(map|sphere)/.test(location.hash)) route(); });
+    night.addEventListener("change", () => { route(); });
     window.addEventListener("resize", () => { if (location.hash.startsWith("#/map")) { const c = document.getElementById("arc"); if (c) drawArc(c); } });
     route();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -27,6 +27,19 @@ function sphEdgePts(a, b, lift, n) {
   return pts;
 }
 
+/* A bead of glass: lit from the upper left, darker at the rim, with its own soft halo. Drawn once per colour, then stamped. */
+const BEADS = new Map();
+function bead(color) {
+  const key = color + night.matches; if (BEADS.has(key)) return BEADS.get(key);
+  const c = document.createElement("canvas"), n = 192, m = n / 2, r = n * .2; c.width = c.height = n; const x = c.getContext("2d");
+  let g = x.createRadialGradient(m, m, r * .6, m, m, m); const mix = (a, b, t) => `color-mix(in oklab, ${a}, ${b} ${t}%)`;
+  x.globalAlpha = night.matches ? .5 : .28; g.addColorStop(0, color); g.addColorStop(.35, `color-mix(in srgb, ${color} 38%, transparent)`); g.addColorStop(1, `color-mix(in srgb, ${color} 0%, transparent)`); x.fillStyle = g; x.fillRect(0, 0, n, n);
+  x.globalAlpha = 1; g = x.createRadialGradient(m - r * .28, m - r * .34, r * .05, m, m, r); g.addColorStop(0, mix(color, "#fff", 78)); g.addColorStop(.28, mix(color, "#fff", 26)); g.addColorStop(.7, color); g.addColorStop(1, mix(color, "#0a0f2c", 62));
+  x.fillStyle = g; x.beginPath(); x.arc(m, m, r, 0, 6.2832); x.fill();
+  g = x.createRadialGradient(m + r * .3, m + r * .42, 0, m + r * .3, m + r * .42, r * .6); g.addColorStop(0, "rgba(255,255,255,.34)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.beginPath(); x.arc(m, m, r * .96, 0, 6.2832); x.fill();
+  BEADS.set(key, c); return c;
+}
+
 function buildBooksScene() {
   const P = paint(), C = P.c;
   const maxV = Math.max(...S.books.map(b => b.verseCount));
@@ -172,8 +185,7 @@ function renderSphere(mode, idx) {
       const n = p.n, isFocus = p.i === focus, isNb = nb && nb.has(p.i);
       let a = depthA(p.z) * ease; if (focus != null && !isFocus && !isNb) a *= .35;
       const r = n.r * p.k * (.6 + .4 * ease) * (isFocus ? 1.35 : 1) * Math.min(1.4, .75 + st.zoom * .25);
-      ctx.globalAlpha = a * P.glow; ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.3, 0, 6.2832); ctx.fill();
-      ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = a; const q = r / .2; ctx.drawImage(bead(n.color), p.x - q / 2, p.y - q / 2, q, q);
       if (isFocus) { ctx.globalAlpha = 1; ctx.strokeStyle = P.text; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 6.2832); ctx.stroke(); }
       st.hits.push({ i: p.i, x: p.x, y: p.y, r: Math.max(r, 11), z: p.z });
     }
