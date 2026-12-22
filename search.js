@@ -165,7 +165,7 @@ function renderSearch(q) {
     if (res) for (const g of res.groups) for (const h of g.hits) { const b = loc(h.i).book; counts.set(b, (counts.get(b) || 0) + 1); total++; }
     const linked = [...counts].sort((a, b) => a[0] - b[0]);
     win.innerHTML = roseSVG(linked, null, false, `Window of the 73 books. The search is found in ${plural(linked.length, "book")}. The book menu does the same job.`); light(null);
-    if (!res) { stat.textContent = ""; body.innerHTML = go || `<div class="empty"><p>Type a word, or as much of a phrase as you remember.</p><p>${["vomit", "iron sharpens iron", "wings of a dove"].map(x => `<a class="text" href="${searchURL(x)}">${x}</a>`).join("<br>")}</p></div>`; return; }
+    if (!res) { stat.textContent = ""; body.innerHTML = go || `<div class="empty"><p>Type a word, or as much of a phrase as you remember.</p><p>${["bread", "iron sharpens iron", "wings of a dove"].map(x => `<a class="text" href="${searchURL(x)}">${x}</a>`).join("<br>")}</p></div>`; return; }
     const near = res.groups.length && res.groups[0].kind === "near", miss = res.missing.map(w => `“${w}”`).join(", ");
     const reworded = total && res.words.length > 1 && res.groups[0].kind === "all";
     stat.textContent = !total ? (ref != null ? "" : "No verse found.") : near ? "No verse has all of those words. These come closest." : reworded ? `No verse has that phrase, but ${total === 1 ? "1 verse has" : total.toLocaleString() + " verses have"} all the words.` : `${plural(total, "verse")} in ${plural(linked.length, "book")}`;

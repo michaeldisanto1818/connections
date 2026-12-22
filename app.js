@@ -491,7 +491,7 @@ function renderMap() {
   setTab("map");
   view.innerHTML = `<h1>Every book, joined</h1>
     <p class="lede">The Bible runs left to right, Genesis to the Apocalypse. An arc joins two books that the commentators cite together; the stronger the line, the more often they do.</p>
-    <div class="seg" role="group" aria-label="Which links">${[["all", "All links"], ["oo", "Within the Old"], ["nn", "Within the New"], ["x", "Between Old and New"]]
+    <div class="seg" role="group" aria-label="Which links">${[["all", "All links"], ["oo", "OT - OT"], ["nn", "NT - NT"], ["x", "OT - NT"]]
       .map(([k, n]) => `<button data-f="${k}" aria-pressed="${mapState.filter === k}">${n}</button>`).join("")}</div>
     <div class="glass"><canvas id="arc" role="img" aria-label="Arc diagram of links between the 73 books. Choose a book from the menu below for its figures."></canvas></div>${familyList()}
     <div class="panel"><select id="mapBook" aria-label="Book" style="max-width:320px"><option value="">Choose a book, or tap the map</option>${S.books.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select><div id="panel"></div></div>`;
