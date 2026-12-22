@@ -1,0 +1,49 @@
+# Bible Connections (web) — Douay-Rheims, 73 books
+
+A static web app for exploring Bible cross-references through the Catholic tradition. Pick any verse of the Douay-Rheims Bible (Challoner revision, all 73 books including the deuterocanonicals), see every passage that Catholic commentators tie to it, read the commentators' own words about the link, and explore the whole network on an interactive 3D sphere. Works offline once loaded and installs to a phone home screen. No build step, no server.
+
+## Where the cross-references come from
+They are **not** a Protestant crowd-sourced list. Each link comes from a scripture citation inside historical Catholic commentary, anchored to a Douay-Rheims verse:
+
+| Source | Notes |
+|---|---|
+| Haydock's Catholic Bible Commentary (1859) | all 73 books; carries most of Challoner's annotations |
+| Douai Annotations (1609) | the original Rheims-Douai marginal notes |
+| Original Douay-Rheims marginal references (1582/1610) | the translators' own cross-references printed beside the verses, from the CC0 transcription [janvier-s/original-douay-rheims](https://github.com/janvier-s/original-douay-rheims); the builder reads it as `commentary/douay-margins.tsv` |
+| Aquinas, *Summa Theologica* (Dominican Fathers translation) | verses cited together in one objection, argument or reply are linked ("cited together"); parsed JSON from [Jacob-Gray/summa.json](https://github.com/Jacob-Gray/summa.json) |
+| *Catechism of the Council of Trent* (Roman Catechism) | verses quoted together in one paragraph are linked; the text quotes without references, so the verses are found by matching the quoted wording; data from [mborders/romanus](https://github.com/mborders/romanus) |
+| Church Fathers and medieval writers | about 17,000 verse-filed excerpts (Augustine, Chrysostom, Jerome, Ambrose, Aquinas's epistle commentaries and others) that cite another passage, from the open [Commentaries-Database](https://github.com/HistoricalChristianFaith/Commentaries-Database); the data uses KJV numbering, so it is realigned to Douay by wording, and authors condemned by a council, Reformation/modern authors and pseudonymous works are left out (`tools/prepare_fathers.py`) |
+| MacEvilly, *Exposition of the Epistles of St. Paul and of the Catholic Epistles* (1891) | OCR text; the chapter and verse of each note are found by wording, so these links are marked approximate |
+| Aquinas, *Catena Aurea* | the four Gospels |
+| Cornelius à Lapide, *Great Commentary* (1908 English) | only the 8 books that exist in English: Mt, Mk, Lk, Jn, 1 Jn, 1–2 Cor, Gal |
+
+A note on verse X that cites passage Y makes a link X ↔ Y; strength is how many times it is cited, and the citing sentence is shown as the reason. About 117,000 link entries (counting both directions) over ~21,000 verses, including all seven deuterocanonical books.
+
+Left out on purpose: Lapide's Old Testament rows (modern summaries, not his English text), and Aquinas's Pauline/Job commentaries (modern translation with modern psalm numbering). When a note names only a chapter ("Ps. xxix."), the builder picks the verse in that chapter whose wording best matches the note and marks the link *approximate* (about 3 in 4 right when tested against citations that do name the verse); if no verse stands out, the citation is skipped.
+
+**Limits to know:** the links are extracted by software from old text, so it is a reading aid, not an official list; some OCR noise and the odd mis-parse are possible, and many verses have no outgoing notes. Fewer links than a crowd-sourced list, but each has a Catholic source and a quotation.
+
+## Publish on GitHub Pages
+1. Create a new public repository on github.com (for example `bible-connections`).
+2. Upload everything in this folder to the repository root (drag and drop in the browser works; include the `data` and `icons` folders and the hidden `.nojekyll` file if your system shows it).
+3. Repository **Settings > Pages**: Source = *Deploy from a branch*, Branch = `main`, folder = `/ (root)`, Save.
+4. After a minute the site is live at `https://YOUR-USERNAME.github.io/bible-connections/`.
+
+All paths are relative, so it works under that sub-path.
+
+## Put it on your iPhone
+Open the site in Safari, tap Share, then **Add to Home Screen**.
+
+## Optional Claude analysis
+Settings > add your own Anthropic API key. It is stored only in that browser (localStorage) and sent only to api.anthropic.com. On a public site, never enter a key on a device you don't control.
+
+## Updating
+After changing app files, bump `VERSION` in `sw.js` so installed copies refresh. (Saved bookmarks from the earlier KJV version don't carry over: verse numbering differs.)
+
+## Data and credits
+- Text and commentary files: public-domain Douay-Rheims and commentaries via the [drb](https://github.com/CodeBlue519/drb) project (plus three verses filled from scrollmapper/bible_databases).
+- `tools/build_data_catholic.py` regenerates everything in `data/` (see its header for usage).
+- Inspired by biblicalconnections.org and the arc diagram of Chris Harrison and Christoph Römhild.
+
+
+Commentary excerpts are stored as `data/notes/<book number>.json`, one file per book, and are fetched when you open a connection.
