@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION when the app files change.
-const VERSION = "bc-v13";
-const SHELL = ["./", "index.html", "style.css", "app.js", "sphere.js", "manifest.webmanifest", "icons/icon-192.png", "stone/rose-day.webp", "stone/rose-night.webp", "stone/lancet-day.webp", "stone/lancet-night.webp", "stone/arcade-day.webp", "stone/arcade-night.webp",
+const VERSION = "bc-v15";
+const SHELL = ["./", "index.html", "style.css", "app.js", "search.js", "sphere.js", "manifest.webmanifest", "icons/icon-192.png", "stone/rose-day.webp", "stone/rose-night.webp", "stone/lancet-day.webp", "stone/lancet-night.webp", "stone/arcade-day.webp", "stone/arcade-night.webp",
   "stone/cornice-day.webp", "stone/cornice-night.webp", "stone/slab-day.webp", "stone/slab-night.webp", "nave/day.webp", "nave/night.webp", "nave/day-tall.webp", "nave/night-tall.webp",
   "fonts/schola-regular.woff2", "fonts/schola-italic.woff2", "fonts/schola-bold.woff2"];
 const DATA = ["data/bible.json", "data/links.bin", "data/bookmatrix.json"];

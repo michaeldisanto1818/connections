@@ -18,6 +18,7 @@ Catholic commentaries, each of which is anchored to a verse of the Douay-Rheims 
      filed under a verse that cite another passage; numbering converted from KJV to Douay by text alignment
   B  Bellarmine on the Psalms (O'Sullivan, 1866)   G  Gregory the Great, Morals on Job (Oxford, 1844-50)   U  Augustine on the Psalms (NPNF)
   J  MacEvilly on St. John                          R  MacRory on St. John (1897)         - these five come from prepare_books.py (commentary/books.tsv)
+  J  MacEvilly on Matthew, Mark and Luke   C  Callan, The Four Gospels (1918)   K  Knecht, Practical Commentary (1910)   - from prepare_gospels.py (books2.tsv)
   P  Traditional Roman Missal (missal.txt, after the 1947 Benzinger table of Felix Just, S.J.): passages read at one Mass are linked
   L  Cornelius a Lapide, Great Commentary (1908 English) - ONLY the 8 books that exist in English
      (Mt, Mk, Lk, Jn, 1 Jn, 1 Cor, 2 Cor, Gal); the file's Old Testament rows are modern summaries and are excluded.
@@ -33,7 +34,7 @@ Outputs: bible.json, links.bin, notes/<book>.json (73 shards), bookmatrix.json
 links.bin: uint32 N, uint32 offsets[N+1], uint32 packed[links], uint16 target[links]
            packed = weight(4 bits) | sources(20 bits)<<4 | approx(1 bit)<<24 | direction(2 bits)<<25
            sources: 1=Haydock 2=Douai1609 4=Catena Aurea 8=Lapide 16=Original DR margins 32=Summa 64=Roman Catechism 128=Church Fathers 256=MacEvilly 512=Roman Missal
-                    1024=Bellarmine 2048=Gregory on Job 4096=Augustine on the Psalms 8192=MacRory on John
+                    1024=Bellarmine 2048=Gregory on Job 4096=Augustine on the Psalms 8192=MacRory on John 16384=Callan 32768=Knecht
            approx: 1 = every citation behind this link named only a chapter; the verse is the closest wording match
            direction: 1=this verse's notes cite the target, 2=target's notes cite this verse, 3=both, 0=cited together (no direction)
 """
@@ -202,8 +203,8 @@ DOUAI_EXTRA = {"2Tim": 61, "Tit": 62, "2Pet": 67, "Rev": 72, "Nah": 38, "Hab": 3
 # the douai-1609 file uses modern 1Kings/2Kings for Kings (3-4 Kings in Douay numbering) and 1Sam/2Sam for Samuel
 DOUAI_EXTRA["1Kings"] = 10; DOUAI_EXTRA["2Kings"] = 11; DOUAI_EXTRA["1Sam"] = 8; DOUAI_EXTRA["2Sam"] = 9
 LAPIDE_OK = {"Mt", "Mk", "Lk", "Jn", "1Jn", "1Cor", "2Cor", "Gal"}
-SRC = {"H": 1, "D": 2, "A": 4, "L": 8, "M": 16, "S": 32, "T": 64, "F": 128, "E": 256, "J": 256, "P": 512, "B": 1024, "G": 2048, "U": 4096, "R": 8192}
-SRCNAME = {"H": "Haydock", "D": "Douai 1609", "A": "Catena Aurea", "L": "Lapide", "M": "Douay margins", "S": "Summa", "T": "Roman Catechism", "F": "Church Fathers", "E": "MacEvilly", "J": "MacEvilly on John", "P": "Roman Missal", "B": "Bellarmine", "G": "Gregory on Job", "U": "Augustine on Psalms", "R": "MacRory on John"}
+SRC = {"H": 1, "D": 2, "A": 4, "L": 8, "M": 16, "S": 32, "T": 64, "F": 128, "E": 256, "J": 256, "P": 512, "B": 1024, "G": 2048, "U": 4096, "R": 8192, "C": 16384, "K": 32768}
+SRCNAME = {"H": "Haydock", "D": "Douai 1609", "A": "Catena Aurea", "L": "Lapide", "M": "Douay margins", "S": "Summa", "T": "Roman Catechism", "F": "Church Fathers", "E": "MacEvilly", "J": "MacEvilly on the Gospels", "P": "Roman Missal", "B": "Bellarmine", "G": "Gregory on Job", "U": "Augustine on Psalms", "R": "MacRory on John", "C": "Callan on the Gospels", "K": "Knecht"}
 
 def read_tsv(path):
     return [l.split("\t") for l in open(path, encoding="utf-8").read().split("\n")[1:] if l.strip()]
@@ -552,7 +553,9 @@ def quoted_verse(t, a, e, b, c):
         if s and len(s) == 1 and any(x not in STOPW and len(x) > 3 for x in g): hits[next(iter(s))] += 1
     return hits.most_common(1)[0][0] if hits else None
 nb_ = collections.defaultdict(collections.Counter)
-for ln in open(f"{raw}/commentary/books.tsv", encoding="utf-8"):
+KN = []
+for ln in [*open(f"{raw}/commentary/books.tsv", encoding="utf-8"), *open(f"{raw}/commentary/books2.tsv", encoding="utf-8")]:
+    if ln.startswith("K\t"): KN.append(ln.rstrip("\n").split("\t")); continue
     src, b, c, v, t = ln.rstrip("\n").split("\t"); b, c, v = int(b), int(c), int(v)
     if not valid(b, c, v): continue
     x = index[(b, c, v)]
@@ -561,7 +564,7 @@ for ln in open(f"{raw}/commentary/books.tsv", encoding="utf-8"):
             if r[:2] == (b, c) and src == "U" and abs(r[2] - v) <= 1: continue
             note_link(src, x, index[r], t, a, e, False); nb_[src]["verse named"] += 1
         continue
-    if src in "BJ": t = fix_ocr(t)
+    if src in "BJC": t = fix_ocr(t)
     cs = citations(t)
     for r, (a, e) in cs.items(): note_link(src, x, index[r], t, a, e, False); nb_[src]["verse named"] += 1
     for tb, tc, a, e in chapter_cites(t, list(cs.values())):
@@ -580,6 +583,48 @@ for ln in open(f"{raw}/commentary/books.tsv", encoding="utf-8"):
             if inv[y][:2] == (b, c) or (x, y) in out_cnt and "B" in out_cnt[(x, y)]: continue
             note_link("B", x, y, t, a, e, False); nb_["B"]["quoted without a reference"] += 1
 for k, v_ in nb_.items(): print(SRCNAME[k] + ":", dict(v_))
+
+# ---------- Knecht: each note belongs to the passage named at the head of its chapter; the verse is found by wording ----------
+KTAG = "[Knecht comments on the whole story; this verse is the closest match by wording.] "
+KTAG0 = "[Knecht comments on the whole story; the link starts from its opening verse.] "
+kfix = lambda t: re.sub(r"\b([1-4]) Petr\b", r"\1 Pet", re.sub(r"\bMa[ir1]k\b", "Mark", t))
+def kpassage(h):
+    """'Mat. 8, 1 - 13. Mark 1, 40 - 45' -> list of verse lists, in the order printed"""
+    h = re.sub(r"(?<=[\s,—-])[il](?=[\s,.—-]|$)", "1", kfix(h)).replace("—", "-").replace("–", "-"); res = []
+    h = re.sub(r"[.;]? (?=[1-4] [A-Z])", " | ", h)
+    for m in re.finditer(r"((?:[1-4] )?[A-Z][a-z]+)\.?,? (\d[\d ,;.\-to]*)", h):
+        w = m.group(1).split(); base = w[-1].lower()
+        b = NUM_BOOKS.get(base, {}).get(int(w[0])) if len(w) == 2 else SINGLE.get(base)
+        if b is None: continue
+        for part in re.split(r";", m.group(2)):
+            q = re.sub(r"\s", "", part).strip(".,-")
+            if (k := re.match(r"(\d+),(\d+)(?:-|to)(\d+),(\d+)$", q)): c1, v1, c2, v2 = map(int, k.groups())
+            elif (k := re.match(r"(\d+),(\d+)-(\d+)", q)): c1, v1, v2 = map(int, k.groups()); c2 = c1
+            elif (k := re.match(r"(\d+),(\d+)to(\d+)$", q)): c1, v1, v2 = map(int, k.groups()); c2 = c1
+            elif (k := re.match(r"(\d+)to(\d+),(\d+)$", q)): c1, c2, v2 = map(int, k.groups()); v1 = 1
+            elif (k := re.match(r"(\d+)-(\d+)$", q)): c1, c2 = map(int, k.groups()); v1, v2 = 1, 999
+            elif (k := re.match(r"(\d+),(\d+)$", q)): c1, v1 = map(int, k.groups()); c2, v2 = c1, v1
+            elif (k := re.match(r"(\d+)$", q)): c1 = c2 = int(k.group(1)); v1, v2 = 1, 999
+            else: continue
+            vs = [(b, c, v) for c in range(c1, min(c2, len(chapters[b])) + 1) if c >= 1 for v in range(1, len(chapters[b][c - 1]) + 1) if (c > c1 or v >= v1) and (c < c2 or v <= v2)]
+            if vs: res.append(vs)
+    return res
+kn_ = collections.Counter(); KP = {}
+for _, h, j, _, t in KN:
+    if j not in KP: KP[j] = kpassage(h); KP[j] or print("Knecht, unread passage:", h)
+    if not KP[j]: continue
+    t = re.sub(r"^\d ", "", kfix(t)); cs = citations(t); inside = {r for P_ in KP[j] for r in P_}
+    cs = {r: sp for r, sp in cs.items() if r not in inside}
+    if not cs: continue
+    def best_in(ctx):
+        sc = sorted(((sum(IDF.get(w, 0) for w in ctx & VT[r]) * (1.15 if r in KP[j][0] else 1), len(ctx & VT[r]), r) for r in inside), key=lambda z: (-z[0], z[2]))
+        return sc[0][2] if sc[0][0] >= 9 and sc[0][1] >= 2 and (len(sc) < 2 or sc[1][0] <= .85 * sc[0][0]) else None
+    whole = best_in(toks(t[:220])) or best_in(toks(t))
+    for r, (a, e) in cs.items():
+        near = best_in(toks(t[max(0, a - 260):a])) or whole
+        kn_["verse found by wording" if near else "tied to the story's opening verse"] += 1
+        note_link("K", index[near or KP[j][0][0]], index[r], t, a, e, True, tag=KTAG if near else KTAG0)
+print("Knecht:", dict(kn_))
 
 # ---------- traditional Roman Missal: passages read at the same Mass ----------
 MB = {"Exod": "Exodus", "Rev": "Revelation", "Sir": "Sirach", "Jonah": "Jonah", "Phil": "Philippians", "James": "James", "Esther": "Esther", "John": "John"}
