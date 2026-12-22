@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION when the app files change.
-const VERSION = "bc-v10";
-const SHELL = ["./", "index.html", "style.css", "app.js", "sphere.js", "nave.js", "manifest.webmanifest", "icons/icon-192.png",
+const VERSION = "bc-v11";
+const SHELL = ["./", "index.html", "style.css", "app.js", "sphere.js", "manifest.webmanifest", "icons/icon-192.png", "nave/day.webp", "nave/night.webp", "nave/day-tall.webp", "nave/night-tall.webp",
   "fonts/schola-regular.woff2", "fonts/schola-italic.woff2", "fonts/schola-bold.woff2"];
 const DATA = ["data/bible.json", "data/xrefs.bin", "data/bookmatrix.json"];
 
