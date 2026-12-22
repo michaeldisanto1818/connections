@@ -31,6 +31,9 @@ Left out on purpose: Lapide's Old Testament rows (modern summaries, not his Engl
 
 **Limits to know:** the links are extracted by software from old text, so it is a reading aid, not an official list; some OCR noise and the odd mis-parse are possible, and many verses have no outgoing notes. Fewer links than a crowd-sourced list, but each has a Catholic source and a quotation.
 
+## Day and night
+Settings has four choices: day, night, by the clock (day from 7:00 to 19:00 on the device's own clock; `DAWN` and `DUSK` in `theme.js`), or match the device, which is the default. The choice is kept in the browser. `theme.js` sets `data-theme` on the page and everything else follows from that.
+
 ## Search
 `search.js` searches the whole text on the device, with no server. A word also finds its other forms (sharpens, sharpeneth), other spellings (neighbor, neighbour) and other names (Noah, Noe); quotation marks force an exact match. Results are grouped: the phrase, then verses with all its words, then (only if there are neither) the closest verses. A search has its own address, such as `#/search/iron%20sharpens%20iron`.
 

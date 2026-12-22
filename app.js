@@ -178,7 +178,7 @@ const view = document.getElementById("view");
 const FAMILY = ["Law and history", "Wisdom", "Prophets", "Gospels and Acts", "Epistles and Apocalypse"];
 const GLASS = ["#f3b62f", "#2fa862", "#9560e6", "#e42c40", "#4b9cf7"];
 /* The map and sphere have no backdrop of their own, so their ink follows the page: glowing glass by night, stained ink on stone by day. */
-const night = matchMedia("(prefers-color-scheme: dark)");
+const night = { get matches() { return THEME.night; } };                 // see theme.js
 const paint = () => night.matches
   ? { c: GLASS, blend: "lighter", text: "#eef1fb", halo: "rgba(9,14,33,.92)", cross: "#7f90d8", centre: "#ffffff", glow: .22, gain: 1 }
   : { c: ["#a86c00", "#1d7a44", "#6a3bb0", "#bd1830", "#1a5cbd"], blend: "multiply", text: "#141b33", halo: "rgba(233,236,236,.94)", cross: "#5b6a9c", centre: "#141b33", glow: .13, gain: 1.35 };
@@ -609,6 +609,9 @@ function renderSettings() {
   setTab("settings");
   const has = !!store.get("bc2.apikey", "");
   view.innerHTML = `<h1>Settings</h1>
+    <section class="prose"><h2>Day and night</h2>
+      <div class="seg" id="theme" role="group" aria-label="Day and night">${[["day", "Day"], ["night", "Night"], ["clock", "By the clock"], ["device", "Match device"]].map(([k, n]) => `<button data-theme-set="${k}">${n}</button>`).join("")}</div>
+      <p class="muted" id="themeNote" role="status" style="margin-top:10px"></p></section>
     <section class="prose"><h2>Claude API key</h2>
       <p class="muted">Optional, and used only when you choose “Analyze this connection”. The key stays in this browser and is sent only to api.anthropic.com. Don't enter one on a device you don't control.</p>
       <div class="find"><input id="k" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Anthropic API key"><button class="primary" id="ksave">Save key</button></div>
@@ -621,7 +624,12 @@ function renderSettings() {
       <ul><li>Haydock's Catholic Bible Commentary</li><li>The Douai Annotations and the original printed margins (1582, 1609 and 1610)</li><li>Aquinas: the <em>Catena Aurea</em> and the <em>Summa Theologica</em></li><li>Church Fathers and medieval writers, from the open <a class="text" href="https://github.com/HistoricalChristianFaith/Commentaries-Database">Commentaries Database</a></li><li>Cornelius à Lapide, for the eight books available in English</li><li>St. Augustine and St. Robert Bellarmine on the Psalms</li><li>St. Gregory the Great on Job</li><li>MacEvilly on the Epistles and the four Gospels, Callan on the Gospels, and MacRory on St. John</li><li>Bishop Knecht's <em>Practical Commentary</em> on Bible history</li><li>The traditional Roman Missal: the Sundays, the great feasts, and the weekdays of Lent and the Ember Days. Most saints' feasts are not included yet.</li><li>The Catechism of the Council of Trent</li></ul>
       <p>Software extracted the links from old books, so treat this as a reading aid and not an official list. Where a note names only a chapter, or comments on a whole story, the closest verse was chosen and the link is marked approximate. Some verses have no links. Where an English translation may still be under copyright, the link is kept but the words are not quoted.</p>
       <p class="muted">Text and several commentary files come from the <a class="text" href="https://github.com/CodeBlue519/drb">drb</a> project. The type is TeX Gyre Schola, the closest free relative of Century Expanded, the face of the Baronius Douay-Rheims.</p></section>`;
-  view.onclick = null;
+  const showTheme = () => {
+    view.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeSet === THEME.mode));
+    view.querySelector("#themeNote").textContent = { day: "Always day.", night: "Always night.", clock: "Day from 7 in the morning until 7 in the evening, by the clock on this device. Night the rest of the time.", device: "Follows the light or dark setting of this device." }[THEME.mode];
+  };
+  showTheme();
+  view.onclick = e => { const b = e.target.closest("[data-theme-set]"); if (b) { THEME.set(b.dataset.themeSet); showTheme(); } };
   view.querySelector("#ksave").onclick = () => { const v = view.querySelector("#k").value.trim(); if (v) { store.set("bc2.apikey", v); renderSettings(); } };
   const d = view.querySelector("#kdel"); if (d) d.onclick = () => { store.del("bc2.apikey"); renderSettings(); };
 }
@@ -655,7 +663,7 @@ function route() {
     document.getElementById("loading").hidden = true;
     document.getElementById("tabs").hidden = false;
     window.addEventListener("hashchange", route);
-    night.addEventListener("change", () => { route(); });
+    THEME.onchange(() => { if (view.querySelector("canvas, .window")) route(); });   // drawn pages are redrawn; the rest is recoloured by the stylesheet
     window.addEventListener("resize", () => { if (location.hash.startsWith("#/map")) { const c = document.getElementById("arc"); if (c) drawArc(c); } });
     route();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
