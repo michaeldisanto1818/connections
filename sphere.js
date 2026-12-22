@@ -6,7 +6,7 @@
 let sphereStop = null;
 function stopSphere() { if (sphereStop) { sphereStop(); sphereStop = null; } }
 
-const SPH = { OT: "#e8b04a", NT: "#6db3f2", X: "#e46a68", CENTER: "#fff1c9", LINK: "#9aa6c8", DEUT: "#c79bf2" };
+const SPH = { X: "#7f90d8", CENTER: "#ffffff", LINK: "#7f90d8" };
 const sphFib = (i, n) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), t = i * 2.399963229728653; return [r * Math.cos(t), y, r * Math.sin(t)]; };
 function sphHash(n) { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
 const vnorm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -31,14 +31,14 @@ function sphEdgePts(a, b, lift, n) {
 function buildBooksScene() {
   const maxV = Math.max(...S.books.map(b => b.verseCount));
   const nodes = S.books.map((b, i) => ({ id: i, pos: sphFib(i, S.books.length), r: 3 + 6 * Math.sqrt(b.verseCount / maxV),
-    color: b.deutero ? SPH.DEUT : isOT(i) ? SPH.OT : SPH.NT, label: b.name }));
+    color: GLASS[fam(i)], label: b.name }));
   const m = S.matrix, list = [];
   for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) { const n = m[i][j] + m[j][i]; if (n) list.push([i, j, n]); }
   list.sort((x, y) => y[2] - x[2]); list.length = Math.min(list.length, 700);
   const maxN = list[0][2];
   const edges = list.map(([i, j, n]) => {
     const w = Math.log(n + 1) / Math.log(maxN + 1), chord = Math.hypot(...nodes[i].pos.map((v, k) => v - nodes[j].pos[k])) / 2;
-    return { a: i, b: j, w, color: isOT(i) === isOT(j) ? (isOT(i) ? SPH.OT : SPH.NT) : SPH.X, pts: sphEdgePts(nodes[i].pos, nodes[j].pos, .08 + .22 * chord, 12) };
+    return { a: i, b: j, w, color: fam(i) === fam(j) ? GLASS[fam(i)] : SPH.X, pts: sphEdgePts(nodes[i].pos, nodes[j].pos, .03 + .07 * chord, 22) };
   });
   return { nodes, edges, center: null, total: nodes.length };
 }
@@ -54,7 +54,7 @@ function buildVerseScene(idx) {
     let p = sphOffset(base, sphHash(l.book * 211 + l.chapter) * 6.2832, .06 + .12 * sphHash(l.book * 97 + l.chapter * 13));
     p = sphOffset(p, sphHash(r.target * 13 + 5) * 6.2832, .03 * sphHash(r.target + 3));
     byId.set(r.target, nodes.length);
-    nodes.push({ id: r.target, pos: p, r: 3 + 6 * Math.sqrt(Math.max(r.votes, 0) / maxVotes), color: S.books[l.book].deutero ? SPH.DEUT : isOT(l.book) ? SPH.OT : SPH.NT,
+    nodes.push({ id: r.target, pos: p, r: 3 + 6 * Math.sqrt(Math.max(r.votes, 0) / maxVotes), color: GLASS[fam(l.book)],
       label: label(r.target), votes: r.votes });
   });
   const edges = [];
@@ -66,7 +66,7 @@ function buildVerseScene(idx) {
       const j = byId.get(r.target); if (!j || j === k) continue;
       const key = k < j ? k * 1000 + j : j * 1000 + k; if (seen.has(key)) continue; seen.add(key); extra++;
       const chord = Math.hypot(...nodes[k].pos.map((v, q) => v - nodes[j].pos[q])) / 2;
-      edges.push({ a: k, b: j, w: .12, color: SPH.LINK, second: true, pts: sphEdgePts(nodes[k].pos, nodes[j].pos, .1 + .25 * chord, 10) });
+      edges.push({ a: k, b: j, w: .12, color: SPH.LINK, second: true, pts: sphEdgePts(nodes[k].pos, nodes[j].pos, .03 + .07 * chord, 10) });
       if (extra >= 320) break;
     }
   }
@@ -80,15 +80,14 @@ function renderSphere(mode, idx) {
   const scene = mode === "verse" ? buildVerseScene(idx) : buildBooksScene();
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  view.innerHTML = `<h1>Sphere</h1>
-    <div class="seg" role="group" aria-label="Sphere mode">
-      <button data-m="books" aria-pressed="${mode === "books"}">Books</button>
-      <button data-m="verse" aria-pressed="${mode === "verse"}">Verse web</button></div>
-    ${mode === "verse" ? `<form id="sj" class="row" autocomplete="off" style="margin-bottom:8px"><input id="sq" type="search" placeholder="Center on a verse, e.g. Isaiah 53:5" aria-label="Center the web on a verse"><button class="primary" type="submit">Go</button></form><p id="sjerr" class="err small" hidden>Couldn't find that verse.</p>` : ""}
-    <div class="sph-wrap"><canvas id="sph" role="img" aria-label="${mode === "verse" ? "3D web of cross-references around " + esc(label(idx)) : "3D sphere of the 73 books joined by cross-references"}. The details panel below lists the same information."></canvas>
-      <div class="sph-hint" id="sphHint">Drag to rotate · pinch or scroll to zoom · tap a node</div></div>
-    <div class="legend" style="margin-top:8px"><span><i style="background:${SPH.OT}"></i>Old Testament</span><span><i style="background:${SPH.NT}"></i>New Testament</span><span><i style="background:${SPH.DEUT}"></i>Deuterocanonical</span>${mode === "books" ? `<span><i style="background:${SPH.X}"></i>Across</span>` : `<span><i style="background:${SPH.CENTER}"></i>Center verse</span><span><i style="background:${SPH.LINK}"></i>Link between neighbours</span>`}</div>
-    <div id="sphPanel"></div>`;
+  view.innerHTML = `<h1>${mode === "verse" ? esc(label(idx)) + " in the round" : "The Bible in the round"}</h1>
+    <div class="row between wrap" style="margin-top:12px"><div class="seg" role="group" aria-label="What to show">
+      <button data-m="books" aria-pressed="${mode === "books"}">All books</button><button data-m="verse" aria-pressed="${mode === "verse"}">One verse</button></div>
+    ${mode === "verse" ? `<form id="sj" class="find" autocomplete="off"><input id="sq" type="search" placeholder="Find a verse, like Isaiah 53:5" aria-label="Find a verse to put at the centre"><button class="primary" type="submit">Go</button></form>` : ""}</div>
+    ${mode === "verse" ? `<p id="sjerr" class="err small" role="alert" hidden>No verse by that name. Try “Isaiah 53:5”.</p>` : ""}
+    <div class="stage"><div><div class="glass"><canvas id="sph" role="img" aria-label="${mode === "verse" ? "3D web of links around " + esc(label(idx)) : "3D sphere of the 73 books joined by their links"}. Arrow keys rotate it."></canvas>
+      <div class="sph-hint" id="sphHint">Drag to turn, pinch or scroll to zoom, tap a light</div></div>${familyList()}</div>
+    <div id="sphPanel" class="panel"></div></div>`;
 
   view.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { location.hash = b.dataset.m === "books" ? "#/sphere" : `#/sphere/v/${store.get("bc2.verse", defaultVerse())}`; });
   const sj = view.querySelector("#sj");
@@ -150,18 +149,20 @@ function renderSphere(mode, idx) {
     ctx.beginPath(); ctx.arc(cx, cy, R * 3.4 / Math.sqrt(3.4 * 3.4 - 1), 0, 6.2832); ctx.stroke();
 
     // edges
+    ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
     for (const e of scene.edges) {
       const hot = focus != null && (e.a === focus || e.b === focus);
-      let alpha = (e.second ? .16 : .10 + .42 * e.w) * ease;
+      let alpha = (e.second ? .16 : .05 + .40 * e.w) * ease;
       if (focus != null) alpha = hot ? .95 : alpha * .22;
       let zsum = 0, first = true;
       ctx.beginPath();
       for (const p of e.pts) { const q = project(p, cyw, syw, cp, sp, R, cx, cy); zsum += q[2]; if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]); }
       ctx.globalAlpha = Math.min(1, alpha * depthA(zsum / e.pts.length));
-      ctx.strokeStyle = e.color; ctx.lineWidth = hot ? 1.6 + 2 * e.w : .5 + 1.6 * e.w; ctx.stroke();
+      ctx.strokeStyle = hot ? scene.nodes[e.a === focus ? e.b : e.a].color : e.color; ctx.lineWidth = hot ? 1.6 + 2 * e.w : .5 + 1.6 * e.w; ctx.stroke();
     }
 
+    ctx.globalCompositeOperation = "source-over";
     // nodes
     const proj = scene.nodes.map((n, i) => { const q = project(n.pos, cyw, syw, cp, sp, R, cx, cy); return { i, n, x: q[0], y: q[1], z: q[2], k: q[3] }; });
     proj.sort((a, b) => a.z - b.z);
@@ -176,15 +177,18 @@ function renderSphere(mode, idx) {
       st.hits.push({ i: p.i, x: p.x, y: p.y, r: Math.max(r, 11), z: p.z });
     }
     // labels
-    ctx.font = "600 11px -apple-system, system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.font = `500 ${W > 700 ? 16 : 14}px "Alegreya Sans", sans-serif`; ctx.textAlign = "center";
     const topIds = new Set(mode === "verse" ? scene.nodes.slice(1, 9).map((_, k) => k + 1) : []);
-    for (const p of proj) {
+    const rank = q => q.i === focus ? 10 : q.n.center ? 9 : q.z, boxes = [], order = proj.slice().sort((a, b) => rank(b) - rank(a));
+    for (const p of order) {
       const isFocus = p.i === focus, isNb = focus != null && !isFocus && labelSet(focus).has(p.i), front = p.z > (mode === "books" ? .35 : .15);
       if (!(isFocus || isNb || p.n.center || (front && (mode === "books" ? st.zoom > .9 : topIds.has(p.i))))) continue;
       if (focus != null && !isFocus && !isNb && !p.n.center) continue;
       ctx.globalAlpha = Math.min(1, (isFocus || isNb || p.n.center ? 1 : depthA(p.z)) * ease);
-      const t = p.n.label, y = p.y - p.n.r * p.k - 7;
-      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,14,26,.85)"; ctx.strokeText(t, p.x, y);
+      const t = p.n.label, y = p.y - p.n.r * p.k - 7, tw = ctx.measureText(t).width / 2 + 4;
+      if (boxes.some(b => Math.abs(b[0] - p.x) < b[2] + tw && Math.abs(b[1] - y) < 17)) continue;
+      boxes.push([p.x, y, tw]);
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,17,48,.9)"; ctx.strokeText(t, p.x, y);
       ctx.fillStyle = "#f4f1e8"; ctx.fillText(t, p.x, y);
     }
     ctx.globalAlpha = 1;
@@ -201,26 +205,15 @@ function renderSphere(mode, idx) {
   function updatePanel() {
     const i = st.sel;
     if (mode === "books") {
-      if (i == null) { panel.innerHTML = `<p class="small muted">Each glowing node is a book; its size is its length. Lines show how many cross-references join two books (the strongest 700 pairs). Tap a book to light up its connections.</p>`; return; }
-      const b = S.books[i], m = S.matrix, info = b.info;
-      const out = m[i].reduce((a, c) => a + c, 0), inn = m.reduce((a, r) => a + r[i], 0);
-      const top = m.map((_, j) => [j, m[i][j] + m[j][i]]).filter(x => x[0] !== i).sort((a, c) => c[1] - a[1]).slice(0, 6);
-      const [lo, hi] = bookRange(i); let best = lo, bc = -1; for (let v = lo; v < hi; v++) { const c = refCount(v); if (c > bc) { bc = c; best = v; } }
-      panel.innerHTML = `<section class="card"><h2>${esc(b.name)}</h2>
-        <p class="small muted">${info.genre} · ${info.author} · ${yearLabel(info.year)}<br>${out.toLocaleString()} references out · ${inn.toLocaleString()} in</p>
-        <p class="small" style="font-weight:600;margin:8px 0 2px">Most connected to</p>
-        ${top.map(([j, n]) => `<button class="link row between" style="width:100%" data-sel="${j}"><span>${esc(S.books[j].name)}</span><span class="muted">${n.toLocaleString()}</span></button>`).join("")}
-        <div class="row wrap" style="margin-top:10px"><a class="btn primary" href="#/sphere/v/${best}">Verse web: ${esc(label(best))}</a><a class="btn" href="#/books/${i}">Browse book</a></div></section>`;
+      if (i == null) { panel.innerHTML = `<p class="muted">Each light is a book, sized by its length. The lines join books that the commentators cite together. Tap one to see what it touches.</p>`; return; }
+      const b = S.books[i], [lo, hi] = bookRange(i); let best = lo, bc = -1; for (let v = lo; v < hi; v++) { const c = refCount(v); if (c > bc) { bc = c; best = v; } }
+      panel.innerHTML = `<h2>${esc(b.name)}</h2><p class="muted" style="margin-top:8px">${bookTotals(i)}</p>${topBooks(i)}
+        <div class="row wrap" style="margin-top:18px"><a class="btn primary" href="#/books/${i}">Open ${esc(b.name)}</a><a class="btn" href="#/sphere/v/${best}">See ${esc(label(best))}</a></div>`;
     } else {
-      const n = scene.nodes[i == null ? 0 : i];
-      if (i == null) { panel.innerHTML = `<section class="card"><h2>${esc(n.label)}</h2><p class="verse-text" style="font-size:1.05rem">${esc(text(n.id))}</p>
-        <p class="small muted">${scene.total.toLocaleString()} cross-reference${scene.total === 1 ? "" : "s"}${scene.total > 120 ? " · showing the 120 strongest" : ""}. Verses cluster by book — Old Testament toward the top, New Testament toward the bottom. Tap a node to read it.</p>
-        <a class="btn" href="#/explore/${n.id}">Open as list</a></section>`; return; }
-      const l = loc(n.id);
-      panel.innerHTML = `<section class="card"><div class="row between"><h2><span class="dot ${isOT(l.book) ? "ot" : "nt"}"></span> ${esc(n.label)}</h2><span class="badge">cited ${n.votes}×</span></div>
-        <p class="verse-text" style="font-size:1.05rem">${esc(text(n.id))}</p>
-        <div class="row wrap"><a class="btn primary" href="#/conn/${scene.center}/${n.id}">Analyze this connection</a>
-        <a class="btn" href="#/sphere/v/${n.id}">Make it the center</a></div></section>`;
+      const n = scene.nodes[i == null ? 0 : i], home = i == null || i === 0;
+      panel.innerHTML = `<h2>${esc(n.label)}</h2><p class="verse-text long" style="margin-top:8px">${esc(text(n.id))}</p>` + (home
+        ? `<p class="muted">${scene.total ? `${plural(scene.total, "link")}${scene.total > 120 ? ", the 120 most cited shown" : ""}. Tap a light to read it.` : "No links for this verse. Find another above."}</p><p><a class="btn" href="#/explore/${n.id}">See the list</a></p>`
+        : `<div class="row wrap"><a class="btn primary" href="#/conn/${scene.center}/${n.id}">Why they are linked</a><a class="btn" href="#/sphere/v/${n.id}">Put it at the centre</a></div>`);
     }
   }
   panel.onclick = e => { const b = e.target.closest("[data-sel]"); if (b) select(+b.dataset.sel, true); };

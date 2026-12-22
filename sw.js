@@ -1,6 +1,7 @@
 // Offline cache. Bump VERSION when the app files change.
-const VERSION = "bc-v7";
-const SHELL = ["./", "index.html", "style.css", "app.js", "sphere.js", "manifest.webmanifest", "icons/icon-192.png"];
+const VERSION = "bc-v8";
+const SHELL = ["./", "index.html", "style.css", "app.js", "sphere.js", "manifest.webmanifest", "icons/icon-192.png",
+  "fonts/fell.woff2", "fonts/alegreya.woff2", "fonts/alegreya-italic.woff2", "fonts/alegreya-sans-400.woff2", "fonts/alegreya-sans-500.woff2", "fonts/alegreya-sans-700.woff2"];
 const DATA = ["data/bible.json", "data/xrefs.bin", "data/bookmatrix.json"];
 
 self.addEventListener("install", e => {

@@ -47,3 +47,7 @@ After changing app files, bump `VERSION` in `sw.js` so installed copies refresh.
 
 
 Commentary excerpts are stored as `data/notes/<book number>.json`, one file per book, and are fetched when you open a connection.
+
+## Design
+
+The interface is a limestone page coloured only by glass. The 73 books fall into five families, each with one of the five colours of Gothic stained glass, and the same colours are used in every view. Each verse has a rose window drawn from its own links (`ROSE` and `roseSVG` in `app.js`). Typefaces are self-hosted in `fonts/` under the SIL Open Font License: IM Fell Double Pica, Alegreya and Alegreya Sans.
