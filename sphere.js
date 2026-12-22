@@ -94,7 +94,7 @@ function renderSphere(mode, idx) {
   const scene = mode === "verse" ? buildVerseScene(idx) : buildBooksScene();
   const P = paint(), reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  view.innerHTML = `<h1>${mode === "verse" ? esc(label(idx)) + " in the round" : "The Bible as a network"}</h1>
+  view.innerHTML = `<h1>${mode === "verse" ? esc(label(idx)) : "The Bible as a network"}</h1>
     <div class="row between wrap" style="margin-top:12px"><div class="seg" role="group" aria-label="What to show">
       <button data-m="books" aria-pressed="${mode === "books"}">All books</button><button data-m="verse" aria-pressed="${mode === "verse"}">One verse</button></div>
     ${mode === "verse" ? `<form id="sj" class="find" autocomplete="off"><input id="sq" type="search" placeholder="Find a verse, like Isaiah 53:5" aria-label="Find a verse to put at the centre"><button class="primary" type="submit">Go</button></form>` : ""}</div>
